@@ -4,14 +4,21 @@
 <meta charset="utf-8">
 <title>Lifelines</title>
 <meta name="claude:search" content="Lifelines is a playable turn-based strategy board game against a computer opponent. The player gives three orders a turn to mixed groups of units on a 25-region map, cutting enemy supply lines, bringing in reinforcements and trying to hold the town of Vantry at the end of turn 9. It looks like embossed paper in light mode and gold foil on midnight blue in dark mode. Similar to Risk with supply lines, forts, trenches and minefields.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lifelines">
+<meta name="theme-color" content="#ECEFF1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <style>
+@font-face{font-family:Figtree;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
 :root{color-scheme:light;--bg:#ECEFF1;--ink:#29313A;--sub:#55616D;--card:#FBFCFD;--btn:#29313A;--btnink:#FFFFFF;--act:#1D5FC4;--cut:#8E1722;--shade:#8996A373}
 :root[data-mode=dark]{color-scheme:dark;--bg:#23333F;--ink:#FFFFFF;--sub:#B9C9D4;--card:#2D4150;--btn:#F0CF8C;--btnink:#1B2C38;--act:#8FD3FF;--cut:#FFB3AC;--shade:#060C1199}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 button{font:700 16px/1.1 Figtree,system-ui,sans-serif;min-height:46px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;touch-action:manipulation}
 button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
 button:disabled{opacity:.5;cursor:default}
@@ -21,13 +28,13 @@ button:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <style>
-#app{height:100dvh;min-height:620px;max-width:620px;margin:0 auto;display:flex;flex-direction:column}
+#app{height:100dvh;min-height:500px;max-width:620px;margin:0 auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:10px;padding:10px 16px 6px}
 header>div{flex:1}
 h1{margin:0;font-size:18px;line-height:1.2}
 #status{margin:2px 0 0;font-size:15px;color:var(--sub)}
 .icon{width:46px;padding:0;flex:none;display:grid;place-items:center}
-#mapbox{flex:1;min-height:380px;padding:0 6px}
+#mapbox{flex:1;min-height:260px;padding:0 6px}
 #map{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 .hit{fill:transparent;cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
 .hit:focus-visible{stroke:var(--act);stroke-width:4}
@@ -41,6 +48,8 @@ h1{margin:0;font-size:18px;line-height:1.2}
 #pick button{flex:1 1 0;min-height:44px;padding:0 6px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:4px;border-radius:22px;color:var(--sub);border:1.5px dashed var(--sub);background:none}
 #pick button[aria-pressed=true]{color:var(--act);border:2px solid var(--act);background:var(--card)}
 #pick svg{flex:none}
+/* short screens, such as a small iPhone with Safari's bars showing */
+@media (max-height:640px){header{padding:4px 12px 2px}#panel{min-height:164px;padding:2px 12px 6px;gap:2px}#panel p{font-size:14px;line-height:1.3}#btns,#pick{margin-top:4px}}
 </style>
 <div id="app">
 <header>
@@ -53,7 +62,7 @@ h1{margin:0;font-size:18px;line-height:1.2}
 </div>
 
 <style>
-dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:0;border-radius:16px;padding:20px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px var(--shade)}
+dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;border:0;border-radius:16px;padding:20px;background:var(--bg);color:var(--ink);box-shadow:0 12px 40px var(--shade)}
 dialog::backdrop{background:#0A121899}
 dialog h2{margin:0 0 8px;font-size:24px;line-height:1.2}
 dialog h3{margin:18px 0 6px;font-size:17px}
@@ -215,7 +224,7 @@ const canFeed=()=>{const s=supplied(G,'p');return[...s].some(r=>feeds(G,r,s).len
 function select(r){sel=r;target=null;feeding=false;const a=G.a[r];pick=a&&a.s==='p'?fresh(a):[];render()}
 function give(t){undo=clone(G);const r=sel;feed(G,r,t);feeding=false;note={h:`${UNIT[t]} added at ${NAMES[r]}`,t:G.pool.p?`${many(G.pool.p,'reinforcement')} left.`:hint()};sel=null;save();render()}
 function cutList(){const s=supplied(G,'p');return Object.keys(G.a).filter(r=>G.a[r].s==='p'&&!s.has(+r))}
-function save(){const d=JSON.stringify(G);if(!busy)store.set(KEY,d)}
+function save(){store.set(KEY,JSON.stringify(G))}
 function go(){const a=target,before=clone(G),safe=!['attack','bomb','scout'].includes(a.t);const ev=apply(G,a);undo=safe?before:null;note=tell(ev);if(ev.t==='attack')note.t+=G.orders?'':' '+hint();sel=target=null;save();render();if(ev.t!=='attack'||ev.win)slide(ev.from,ev.to)}
 function tap(r){if(busy||G.over)return;note=null;
   const a=sel&&!feeding&&actions(G,sel,pick).find(x=>x.to===r&&x.from!==r);
@@ -224,14 +233,16 @@ function tap(r){if(busy||G.over)return;note=null;
   const x=sel&&G.a[sel],y=G.a[r],big=x&&y&&x.s==='p'&&y.s==='p'&&!feeding&&pick.length&&ADJ[sel].includes(r)&&total(part(x.u,pick))+total(y.u)>CAP;
   select(r);if(big)$('txt').insertAdjacentHTML('afterbegin',`<b>Can’t join: a region holds up to ${CAP}.</b> `)}
 const wait=ms=>new Promise(f=>setTimeout(f,ms));
-async function finish(){if(busy||G.over)return;const me=G;busy=true;sel=target=undo=null;feeding=false;note=null;const cutBefore=new Set(cutList());endTurn(G);const log=[],got=G.over?0:autoFeed(G);note=got?'The enemy brought in reinforcements.':null;render();await wait(900);
-  for(;;){if(G!==me)return;const act=G.orders>0&&!G.over?choose(G,.3):null;if(!act)break;const ev=apply(G,act),m=tell(ev);log.push(m.h);note=`${m.h}. ${ev.t==='attack'||ev.t==='bomb'?m.t:''}`;flash=[ev.from,ev.to];render();if(ev.t!=='attack'||ev.win)slide(ev.from,ev.to);await wait(ev.t==='attack'?2100:1250);if(G!==me)return}
+async function finish(){if(busy||G.over)return;const me=G;busy=true;sel=target=undo=null;feeding=false;note=null;const cutBefore=new Set(cutList());endTurn(G);const got=G.over?0:autoFeed(G);save();note=got?'The enemy brought in reinforcements.':null;await enemyTurn(me,cutBefore)}
+// also picks up an enemy turn that was interrupted by closing the app
+async function enemyTurn(me,cutBefore){const log=[];busy=true;render();await wait(900);
+  for(;;){if(G!==me)return;const act=G.orders>0&&!G.over?choose(G,.3):null;if(!act)break;const ev=apply(G,act),m=tell(ev);save();log.push(m.h);note=`${m.h}. ${ev.t==='attack'||ev.t==='bomb'?m.t:''}`;flash=[ev.from,ev.to];render();if(ev.t!=='attack'||ev.win)slide(ev.from,ev.to);await wait(ev.t==='attack'?2100:1250);if(G!==me)return}
   flash=[];if(!G.over)endTurn(G);busy=false;const c=cutList().filter(r=>!cutBefore.has(r));
   note={h:`Turn ${G.turn}: your orders`,t:(c.length?`<b>Cut off: ${names(c)}.</b> `:'')+(log.length?log.join('. ')+'.':'The enemy held still.')+(G.pool.p?` You have ${many(G.pool.p,'reinforcement')} to place.`:'')};save();render()}
 function start(hard){G=newGame(hard);sel=target=undo=null;busy=feeding=false;flash=[];note={h:'Take Vantry',t:`Tap a group, then a highlighted region. You have three orders, and ${many(G.pool.p,'reinforcement')} to place.`};save();render()}
 
 // ---------- set up
-function setMode(m){mode=m;root.dataset.mode=m;$('units').innerHTML=[[['inf'],'4',{},'Infantry','Costs 1. The backbone of any group.'],[['arm'],'6',{},'Armor','Costs 2. Alone: moves two regions, attacks forts at −1.'],[['art'],'3',{},'Artillery','Costs 2. Alone: shells for 1 or 2, but defends at 1.'],[['eng'],'2',{},'Engineers','Costs 1. Build forts and clear minefields.'],[['rec'],'1',{},'Recon','Costs 1. Scouts two regions out. Can’t take land alone.'],[['inf','arm','art'],'9',{},'Combined arms','All three together fight at +2.'],[['inf'],'5',{fort:1},'Fort','+2 defense. Lost if the region falls.'],[['inf'],'4',{tr:1},'Dug in','+1 defense until the group leaves.'],[['arm'],'3/6',{cut:1},'Cut off','Only digs in. Defends at 3 of its 6.']].map(([u,n,o,a,b])=>`<div class="row"><svg width="84" height="50" viewBox="0 0 84 50" aria-hidden="true" font-family="Figtree,sans-serif">${token('p',42,o.tr?20:25,u,n,o)}</svg><div><strong>${a}</strong><br><span>${b}</span></div></div>`).join('')}
+function setMode(m){mode=m;root.dataset.mode=m;document.querySelector('meta[name=theme-color]').content=m==='dark'?'#23333F':'#ECEFF1';$('units').innerHTML=[[['inf'],'4',{},'Infantry','Costs 1. The backbone of any group.'],[['arm'],'6',{},'Armor','Costs 2. Alone: moves two regions, attacks forts at −1.'],[['art'],'3',{},'Artillery','Costs 2. Alone: shells for 1 or 2, but defends at 1.'],[['eng'],'2',{},'Engineers','Costs 1. Build forts and clear minefields.'],[['rec'],'1',{},'Recon','Costs 1. Scouts two regions out. Can’t take land alone.'],[['inf','arm','art'],'9',{},'Combined arms','All three together fight at +2.'],[['inf'],'5',{fort:1},'Fort','+2 defense. Lost if the region falls.'],[['inf'],'4',{tr:1},'Dug in','+1 defense until the group leaves.'],[['arm'],'3/6',{cut:1},'Cut off','Only digs in. Defends at 3 of its 6.']].map(([u,n,o,a,b])=>`<div class="row"><svg width="84" height="50" viewBox="0 0 84 50" aria-hidden="true" font-family="Figtree,sans-serif">${token('p',42,o.tr?20:25,u,n,o)}</svg><div><strong>${a}</strong><br><span>${b}</span></div></div>`).join('')}
 $('map').addEventListener('click',e=>{const h=e.target.closest('.hit');if(h)tap(+h.dataset.r);else if(sel&&!busy)close()});
 $('map').addEventListener('keydown',e=>{const h=e.target.closest('.hit');if(h&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tap(+h.dataset.r)}});
 $('mode').onclick=()=>{setMode(mode==='dark'?'light':'dark');store.set(MKEY,mode);render()};
@@ -243,7 +254,7 @@ const follow=()=>{if(!store.get(MKEY)){setMode(auto());if(G)render()}};
 sys.addEventListener('change',follow);new MutationObserver(follow).observe(root,{attributes:true,attributeFilter:['data-theme']});
 setMode(store.get(MKEY)||auto());
 const boot=d=>{let g=d&&d.g;if(!g)try{g=JSON.parse(store.get(KEY))}catch(e){}
-  if(g&&g.v===2&&g.a&&(g.side==='p'||g.over)){G=g;note=G.over?null:{h:'Welcome back',t:'Your game is where you left it.'};render()}else{start(false);if(!store.get(KEY+'-seen')){store.set(KEY+'-seen','1');dlg.showModal()}}};
+  if(g&&g.v===2&&g.a&&(g.side==='p'||g.side==='e'||g.over)){G=g;if(G.side==='e'&&!G.over){note='Picking up where you left off.';enemyTurn(G,new Set(cutList()))}else{note=G.over?null:{h:'Welcome back',t:'Your game is where you left it.'};render()}}else{start(false);if(!store.get(KEY+'-seen')){store.set(KEY+'-seen','1');dlg.showModal()}}};
 const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({g:busy?null:G}));
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data);
 }

@@ -1,6 +1,8 @@
 # Lifelines
 
-Open `prototype/index.html` in a browser to play.
+Play at https://adam-z-n.github.io/MinimaRisk/. On an iPhone, open it in Safari and choose Share, then Add to Home Screen.
+
+To play a local copy, open `prototype/index.html` in a browser.
 
     npm test            # rule tests, no install needed
     npm run simulate    # plays full games to measure balance on both levels (a minute or two)

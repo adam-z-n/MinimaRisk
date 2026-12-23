@@ -10,11 +10,14 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 - Quick, turn-based and board-game-like, never real-time.
 
 ## Decided. Ask before changing
+- Starts as a web app for iPhone, published from `main` by GitHub Pages. App stores may come later.
+- Two variations: one with several unit types, and one closer to classic Risk with a single army type.
+- The player chooses the variation, the board size, and light or dark.
 - Three orders per turn.
 - Light dice: each side adds 0, 1 or 2.
-- Different unit types can share a region as one combined-arms group.
+- With several unit types, different types can share a region as one combined-arms group.
 - A cut-off group can only dig in. It can't attack.
-- Reinforcements arrive slowly, based on the regions held in supply.
+- Reinforcements arrive slowly. How they are earned is still open; see the options in `docs/plan.md`.
 - Light mode is near-white embossed tiles. Dark mode is foil on midnight blue. Same layout in both.
 
 ## Working rules
@@ -24,6 +27,8 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 - Red is reserved for cut supply. Never use it for anything else.
 - Never show meaning by color alone. Pair it with shape, a dashed line or text.
 - Update `docs/rules.md` in the same change as any rule change.
+- For reinforcements and unit balance, offer the user options with simulated results. Don't settle them alone.
+- Pushing to `main` publishes the live game, so run `npm test` first.
 
 ## Layout
 - `prototype/` the working game. Open `index.html` in a browser; there is no build step.
