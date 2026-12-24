@@ -64,9 +64,7 @@ export function glyph(u: UnitType, x: number, y: number, c: string) {
 }
 
 export const tokenWidth = (units: UnitType[], text: string) =>
-  units.length
-    ? 26 + 16 * Math.min(units.length, 3) + (units.length > 3 ? 9 : 0) + (text.length > 2 ? (text.length - 2) * 8 + 2 : 0)
-    : 26;
+  26 + 16 * Math.min(units.length, 3) + (units.length > 3 ? 9 : 0) + (text.length > 2 ? (text.length - 2) * 8 + 2 : 0);
 
 export interface TokenLook {
   cut?: boolean;

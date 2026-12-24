@@ -11,6 +11,10 @@ export const total = (u: Units) => UNIT_TYPES.reduce((n, t) => n + (u[t] || 0), 
 export const part = (u: Units, types: UnitType[]): Units =>
   Object.fromEntries(types.map((t) => [t, u[t] || 0]));
 
+/** The units an order sends: whole types, or n armies where groups can split. */
+export const detachment = (u: Units, types: UnitType[], n?: number): Units =>
+  n === undefined ? part(u, types) : { [types[0]]: Math.min(n, u[types[0]] || 0) };
+
 /** Combined arms: +1 for each fighting type (infantry, armor, artillery) beyond the first. */
 export const mix = (u: Units) =>
   Math.max(0, (['inf', 'arm', 'art'] as const).filter((t) => (u[t] ?? 0) > 0).length - 1);

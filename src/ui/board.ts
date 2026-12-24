@@ -1,5 +1,5 @@
 import { fresh, holdStrength, kinds, total } from '../engine/index.ts';
-import type { Engine, GameState, Order } from '../engine/index.ts';
+import type { Engine, GameState, Group, Order } from '../engine/index.ts';
 import { line, minefield, PAL, token, tokenWidth, type Mode } from './draw.ts';
 import type { MapShapes } from './shapes.ts';
 import type { Words } from './words.ts';
@@ -20,6 +20,8 @@ export function drawBoard(E: Engine, shapes: MapShapes, words: Words, s: GameSta
   const { tile, pos, labels } = shapes;
   const { names, sources, goal, edges } = E.map;
   const P = PAL[mode];
+  /** marks on a group: none when there is only one army type */
+  const marks = (g: Group) => (words.plain ? [] : kinds(g.u));
   const sup = { p: E.supplied(s, 'p'), e: E.supplied(s, 'e') };
   const isCut = (i: number) => !sup[s.own[i]].has(i);
   const land: Record<'p' | 'e' | 'c', number[]> = { p: [], e: [], c: [] };
@@ -95,7 +97,7 @@ export function drawBoard(E: Engine, shapes: MapShapes, words: Words, s: GameSta
     const g = s.a[i];
     // a label beside a town makes room for the group standing there
     if (anchor === 'start' && g)
-      x = pos[i][0] + (g.seen ? tokenWidth(kinds(g.u), '' + total(g.u)) : 26) / 2 + (s.forts[i] ? 10 : 5);
+      x = pos[i][0] + (g.seen ? tokenWidth(marks(g), '' + total(g.u)) : 26) / 2 + (s.forts[i] ? 10 : 5);
     const k = isCut(i) ? 'c' : s.own[i];
     const ink = { p: P.lp, e: P.le, c: P.lc }[k];
     const at = `text-anchor="${anchor}" fill="${ink}" stroke="${{ p: P.gp, e: P.ge, c: P.gc }[k]}"`;
@@ -118,7 +120,7 @@ export function drawBoard(E: Engine, shapes: MapShapes, words: Words, s: GameSta
     const text = cut && n > 1 ? `${holdStrength(g.u, false)}/${n}` : '' + n;
     const dim = g.s === 'p' && !fresh(g).length && s.side === 'p';
     o += `<g data-t="${i}">${
-      hidden ? token(mode, 'e', x, y, [], '?', { fort }) : token(mode, g.s, x, y, kinds(g.u), text, { cut, fort, tr: g.tr, dim })
+      hidden ? token(mode, 'e', x, y, [], '?', { fort }) : token(mode, g.s, x, y, marks(g), text, { cut, fort, tr: g.tr, dim })
     }</g>`;
   }
 

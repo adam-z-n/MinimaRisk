@@ -43,6 +43,8 @@ export interface Order {
   cost: number;
   path?: number[];
   types?: UnitType[];
+  /** how many armies go, in variations where groups can split */
+  n?: number;
 }
 
 /** What happened when an order was carried out. */
@@ -78,18 +80,29 @@ export interface GameMap {
   playerStart: number[];
   forts: number[];
   mines: string[];
+  /** towns that bring reinforcements under the depots rule */
+  depots: number[];
   setup: Record<Side, Record<number, Units>>;
   /** replaces some groups on Standard difficulty */
   standardSetup: Record<number, Units>;
 }
 
-/** 'land' gives 1 for every `per` supplied regions, carrying the remainder. */
-export type ReinforcementRule = { kind: 'land'; per: number };
+/**
+ * 'land' gives 1 for every `per` supplied regions, carrying the remainder.
+ * 'depots' gives 1 for every depot town held in supply. Simulated only, not in the live game.
+ */
+export type ReinforcementRule = { kind: 'land'; per: number } | { kind: 'depots' };
 
 /** The settings that make one variation of the game. */
 export interface Rules {
   id: string;
+  /** one type makes every group plain armies */
   unitTypes: UnitType[];
+  /** the player picks how many armies go. Needs a single unit type */
+  splitGroups: boolean;
+  /** enemy groups start unseen until scouted or fought */
+  hiddenGroups: boolean;
+  minefields: boolean;
   ordersPerTurn: number;
   lastTurn: number;
   groupLimit: number;

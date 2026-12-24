@@ -44,3 +44,19 @@ dialog ul{margin:0;padding-left:20px}
 .row span{color:var(--sub)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;position:sticky;bottom:-20px;background:var(--bg);padding:10px 0}
 .acts button{flex:1 1 auto}
+
+/* text for one variation only */
+:root[data-variation=classic] .ca,:root:not([data-variation=classic]) .cl{display:none}
+#pick strong{flex:2 1 0;display:grid;place-items:center;min-height:44px;font-size:16px}
+#pick .step{font-size:22px;border:1.5px solid var(--act);color:var(--act);background:var(--card)}
+fieldset{border:0;margin:0 0 14px;padding:0;display:grid;gap:8px}
+fieldset.side{grid-auto-flow:column;grid-auto-columns:1fr}
+legend{font-weight:700;font-size:17px;padding:0 0 6px}
+.opt{display:flex;gap:10px;align-items:center;min-height:46px;padding:8px 12px;border:1.5px solid var(--sub);border-radius:10px;background:var(--card);font-size:15px;line-height:1.35;cursor:pointer}
+.side .opt{gap:7px;padding:8px 10px}
+.opt:has(:checked){border-color:var(--act);box-shadow:inset 0 0 0 1px var(--act)}
+.opt:has(:focus-visible){outline:3px solid var(--act);outline-offset:2px}
+.opt input{accent-color:var(--act);width:18px;height:18px;margin:0;flex:none;outline:none}
+.opt span{color:var(--sub)}.opt strong{color:var(--ink)}
+.fine{font-size:14px;color:var(--sub)}
+#new .acts{margin-top:4px}

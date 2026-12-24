@@ -37,5 +37,10 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 - `tests/` rule tests, and parity tests that replay seeded games against the prototype. `tools/simulate.ts` measures balance.
 - `prototype/` the original game, kept as the reference. Don't edit it. Once a rule is changed on purpose, retire the parity tests.
 
+## Working on both variations
+- A rule that differs between variations is a setting in `Rules`, not a check on the variation's name.
+- Text for one variation only: class `ca` (Combined Arms) or `cl` (Classic) in `index.html`.
+- `npm run simulate` covers Combined Arms. Add `-- classic` for Classic, and `-- depots` to try the depots rule.
+
 ## Commands
 `npm install` once, then `npm run dev` to play locally, `npm run check` for types, `npm test`, `npm run simulate`, `npm run build`.

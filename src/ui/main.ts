@@ -1,23 +1,26 @@
-import { clone, COMBINED_ARMS, createEngine, fresh, kinds, mix, part, PRICE, total, UNIT_NAME, UNIT_TYPES, VANTRY } from '../engine/index.ts';
-import type { GameState, Group, Order, UnitType } from '../engine/index.ts';
+import { clone, COMBINED_ARMS, createEngine, detachment, fresh, kinds, mix, PRICE, total, UNIT_NAME, UNIT_TYPES, VANTRY, VARIATIONS } from '../engine/index.ts';
+import type { GameState, Group, Order, Rules, UnitType } from '../engine/index.ts';
 import { drawBoard } from './board.ts';
 import { glyph, PAGE_COLOR, token, type Mode, type TokenLook } from './draw.ts';
 import { VANTRY_SHAPES } from './shapes.ts';
 import { firstVisit, loadGame, loadMode, saveGame, saveMode } from './storage.ts';
 import './style.css';
-import { createWords, listUnits, many } from './words.ts';
+import { createWords, many } from './words.ts';
 
-const E = createEngine(VANTRY, COMBINED_ARMS);
 const shapes = VANTRY_SHAPES;
-const words = createWords(E);
-const NAMES = E.map.names;
-const HOME = NAMES[E.map.sources.p];
-const TARGET = NAMES[E.map.goal];
-const LIMIT = E.rules.groupLimit;
+const NAMES = VANTRY.names;
+const HOME = NAMES[VANTRY.sources.p];
+const TARGET = NAMES[VANTRY.goal];
+
+// these two follow the variation being played
+let E = createEngine(VANTRY, COMBINED_ARMS);
+let words = createWords(E);
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const mapEl = $<SVGSVGElement>('map');
 const helpDialog = $<HTMLDialogElement>('rules');
+const newDialog = $<HTMLDialogElement>('new');
+const newForm = $<HTMLFormElement>('newform');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = (ms: number) => new Promise((f) => setTimeout(f, ms));
 
@@ -35,14 +38,25 @@ let note: Note | null = null;
 let report = '';
 let flash: number[] = [];
 let pick: UnitType[] = [];
+/** how many armies go, where groups can split */
+let count = 1;
 /** choosing a reinforcement for the selected region */
 let feeding = false;
 
-const save = () => saveGame(G);
+const save = () => saveGame(G, E.rules);
+/** Orders for what the player has chosen to send. */
+const ordersFrom = (r: number) => E.actions(G, r, pick, undefined, count);
+
+function useRules(rules: Rules) {
+  E = createEngine(VANTRY, rules);
+  words = createWords(E);
+  document.documentElement.dataset.variation = rules.id;
+  renderGuide();
+}
 
 // ---------- drawing
 function render() {
-  const choices = sel && !feeding && !busy ? E.actions(G, sel, pick).filter((a) => a.to !== a.from) : [];
+  const choices = sel && !feeding && !busy ? ordersFrom(sel).filter((a) => a.to !== a.from) : [];
   const focused = (document.activeElement as HTMLElement | null)?.dataset?.r;
   mapEl.innerHTML = drawBoard(E, shapes, words, G, { mode, selected: sel, target, choices, flash });
   if (focused) mapEl.querySelector<SVGElement>(`[data-r="${focused}"]`)?.focus({ preventScroll: true });
@@ -93,12 +107,12 @@ function overPanel(): Panel {
       : `The enemy holds ${TARGET} at the end of turn ${E.rules.lastTurn}.`;
   return {
     h: win ? 'You win' : 'You lose', t,
-    buttons: [['Play again', () => start(G.hard), true], [G.hard ? 'Try standard' : 'Try hard', () => start(!G.hard)]],
+    buttons: [['Play again', () => start(E.rules, G.hard), true], ['New game', openNew]],
   };
 }
 
 function reinforcePanel(r: number): Panel {
-  const buttons = E.feeds(G, r).map((k): Button => [`${UNIT_NAME[k]} (${PRICE[k]})`, () => reinforce(k)]);
+  const buttons = E.feeds(G, r).map((k): Button => [`${words.unitName(k)} (${PRICE[k]})`, () => reinforce(k)]);
   buttons.push(['Back', () => { feeding = false; render(); }]);
   return {
     h: `Reinforce ${NAMES[r]}`,
@@ -108,15 +122,15 @@ function reinforcePanel(r: number): Panel {
 }
 
 function confirmPanel(a: Order): Panel {
-  const g = G.a[a.from];
+  const sent = words.sent(G, a);
   const d = G.a[a.to];
   const to = NAMES[a.to];
   const types = a.types!;
   const mineCost = a.cost > 1 ? ' The minefield makes this cost 2 orders.' : '';
   const back: Button = ['Back', () => { target = null; render(); }];
   if (a.t === 'attack') {
-    const A = E.atk(G, a.from, a.to, types);
-    const m = mix(part(g.u, types));
+    const A = E.atk(G, a.from, a.to, types, a.n);
+    const m = mix(sent);
     const doomed = E.supplied(G, 'e').has(a.to) ? '' : ' <b>If you win, it’s destroyed.</b>';
     const t = d.seen
       ? `${words.chance(G, a)} to win: your ${A}${m ? ` (+${m} combined arms)` : ''} against ${E.def(G, a.to)} (${words.defenseParts(G, a.to)}).${doomed} Each side adds a roll of 0 to 2.`
@@ -130,10 +144,10 @@ function confirmPanel(a: Order): Panel {
       buttons: [['Shell', go, true], back],
     };
   const u = { ...d.u };
-  for (const k of types) u[k] = (u[k] || 0) + g.u[k]!;
+  for (const k of types) u[k] = (u[k] || 0) + sent[k]!;
   return {
     h: `Join ${to}?`,
-    t: `Makes one group: ${listUnits(u)}.${mix(u) ? ` Combined arms +${mix(u)}.` : ''}${mineCost}`,
+    t: `Makes one group: ${words.units(u)}.${mix(u) ? ` Combined arms +${mix(u)}.` : ''}${mineCost}`,
     buttons: [['Join', go, true], [`Select ${to}`, () => select(a.to)], back],
   };
 }
@@ -141,7 +155,7 @@ function confirmPanel(a: Order): Panel {
 function groupPanel(r: number): Panel {
   const g = G.a[r];
   const cut = !E.supplied(G, g.s).has(r);
-  const h = `${NAMES[r]}: ${g.s === 'e' && !g.seen ? 'unscouted group' : listUnits(g.u)}`;
+  const h = `${NAMES[r]}: ${g.s === 'e' && !g.seen ? 'unscouted group' : words.units(g.u)}`;
   const buttons: Button[] = [];
   let t: string;
   let chips: Group | undefined;
@@ -156,11 +170,13 @@ function groupPanel(r: number): Panel {
     else if (!G.orders) t = 'You have no orders left.';
     else {
       chips = g;
-      t = ks.length > 1
+      t = words.plain
+        ? `${total(g.u) > 1 ? 'Choose how many go, then tap' : 'Tap'} a highlighted region.`
+        : ks.length > 1
         ? `${mix(g.u) ? `Combined arms +${mix(g.u)}. ` : ''}Choose who goes, then tap a highlighted region.`
         : 'Tap a highlighted region. ' + TIP[ks[0]];
     }
-    for (const x of E.actions(G, r, pick))
+    for (const x of ordersFrom(r))
       if (x.t === 'dig' || x.t === 'fort' || x.t === 'scout')
         buttons.push([{ dig: 'Dig in', fort: 'Build fort', scout: 'Scout' }[x.t], () => { target = x; go(); }]);
     if (E.feeds(G, r).length) buttons.push(['Reinforce', openReinforce]);
@@ -172,11 +188,11 @@ function groupPanel(r: number): Panel {
 function landPanel(r: number): Panel {
   const mine = G.own[r] === 'p';
   const buttons: Button[] = [];
-  if (mine && E.feeds(G, r).length) buttons.push(['Raise units', openReinforce]);
+  if (mine && E.feeds(G, r).length) buttons.push([words.plain ? 'Raise an army' : 'Raise units', openReinforce]);
   buttons.push(['Close', close]);
   return {
     h: NAMES[r],
-    t: `${mine ? 'Yours' : 'Enemy land'}, with no units in it.${mine ? ' The enemy can walk in.' : ' Any supplied group next to it can walk in, except recon alone.'}`,
+    t: `${mine ? 'Yours' : 'Enemy land'}, with no units in it.${mine ? ' The enemy can walk in.' : ` Any supplied group next to it can walk in${words.plain ? '' : ', except recon alone'}.`}`,
     buttons,
   };
 }
@@ -187,7 +203,7 @@ function turnPanel(): Panel {
   buttons.push(['End turn', finish, !G.orders]);
   return {
     h: note ? note.h : `Turn ${G.turn}`,
-    t: note ? note.t : `You have ${many(E.supplied(G, 'p').size, 'region')} in supply. Every ${E.rules.reinforcements.per} bring 1 reinforcement a turn. Tap a group to give it an order.`,
+    t: note ? note.t : `You have ${many(E.supplied(G, 'p').size, 'region')} in supply. ${words.incomeRule()} Tap a group to give it an order.`,
     buttons,
   };
 }
@@ -206,8 +222,9 @@ function renderPanel() {
   }));
 }
 
-/** Toggles for which unit types take the order. */
+/** What the order sends: a number of armies, or toggles for each unit type. */
 function renderChips(g?: Group) {
+  if (E.rules.splitGroups) return renderCount(g);
   const types = g ? kinds(g.u) : [];
   $('pick').replaceChildren(...(types.length < 2 ? [] : types).map((t) => {
     const e = document.createElement('button');
@@ -222,6 +239,26 @@ function renderChips(g?: Group) {
     };
     return e;
   }));
+}
+
+function renderCount(g?: Group) {
+  const n = g ? total(g.u) : 0;
+  if (n < 2) return $('pick').replaceChildren();
+  const step = (text: string, label: string, to: number) => {
+    const e = document.createElement('button');
+    e.className = 'step';
+    e.textContent = text;
+    e.disabled = to < 1 || to > n;
+    e.setAttribute('aria-label', label);
+    e.onclick = () => {
+      count = to;
+      render();
+    };
+    return e;
+  };
+  const label = document.createElement('strong');
+  label.textContent = count === n ? `Send all ${n}` : `Send ${count} of ${n}`;
+  $('pick').replaceChildren(step('−', 'Send one fewer', count - 1), label, step('+', 'Send one more', count + 1));
 }
 
 // ---------- play
@@ -244,6 +281,8 @@ function close() {
   render();
 }
 function openReinforce() {
+  const choices = E.feeds(G, sel!);
+  if (words.plain) return reinforce(choices[0]);
   feeding = true;
   render();
 }
@@ -253,6 +292,7 @@ function select(r: number) {
   feeding = false;
   const g = G.a[r];
   pick = g && g.s === 'p' ? fresh(g) : [];
+  count = g ? total(g.u) : 1;
   render();
 }
 
@@ -261,7 +301,7 @@ function reinforce(t: UnitType) {
   const r = sel!;
   E.feed(G, r, t);
   feeding = false;
-  note = { h: `${UNIT_NAME[t]} added at ${NAMES[r]}`, t: G.pool.p ? `${many(G.pool.p, 'reinforcement')} left.` : hint() };
+  note = { h: `${words.unitName(t)} added at ${NAMES[r]}`, t: G.pool.p ? `${many(G.pool.p, 'reinforcement')} left.` : hint() };
   sel = null;
   save();
   render();
@@ -283,7 +323,7 @@ function go() {
 function tap(r: number) {
   if (busy || G.over) return;
   note = null;
-  const a = sel && !feeding && E.actions(G, sel, pick).find((x) => x.to === r && x.from !== r);
+  const a = sel && !feeding && ordersFrom(sel).find((x) => x.to === r && x.from !== r);
   if (a) {
     target = a;
     if (a.t === 'move' || a.t === 'take') return go();
@@ -294,9 +334,10 @@ function tap(r: number) {
   const y = G.a[r];
   const tooBig =
     x && y && x.s === 'p' && y.s === 'p' && !feeding && pick.length &&
-    E.near[sel!].includes(r) && total(part(x.u, pick)) + total(y.u) > LIMIT;
+    E.near[sel!].includes(r) && 
+    total(detachment(x.u, pick, E.rules.splitGroups ? count : undefined)) + total(y.u) > E.rules.groupLimit;
   select(r);
-  if (tooBig) $('txt').insertAdjacentHTML('afterbegin', `<b>Can’t join: a region holds up to ${LIMIT}.</b> `);
+  if (tooBig) $('txt').insertAdjacentHTML('afterbegin', `<b>Can’t join: a region holds up to ${E.rules.groupLimit}.</b> `);
 }
 
 function finish() {
@@ -349,7 +390,8 @@ async function enemyTurn(cutBefore: number[], opening: string) {
   render();
 }
 
-function start(hard: boolean) {
+function start(rules: Rules, hard: boolean) {
+  useRules(rules);
   G = E.newGame(hard);
   sel = target = undo = null;
   busy = feeding = false;
@@ -374,13 +416,22 @@ const UNIT_GUIDE: [UnitType[], string, TokenLook, string, string][] = [
   [['inf'], '4', { tr: true }, 'Dug in', '+1 defense until the group leaves.'],
   [['arm'], '3/6', { cut: true }, 'Cut off', 'Only digs in. Defends at 3 of its 6.'],
 ];
+const ARMY_GUIDE: typeof UNIT_GUIDE = [
+  [[], '5', {}, 'Group', 'The number is how many armies are there.'],
+  ...UNIT_GUIDE.slice(6).map(([, ...rest]): (typeof UNIT_GUIDE)[0] => [[], ...rest]),
+];
 
 function setMode(m: Mode) {
   mode = m;
   document.documentElement.dataset.mode = m;
   document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = PAGE_COLOR[m];
-  $('units').innerHTML = UNIT_GUIDE.map(([u, n, look, name, about]) =>
-    `<div class="row"><svg width="84" height="50" viewBox="0 0 84 50" aria-hidden="true" font-family="Figtree,sans-serif">${token(m, 'p', 42, look.tr ? 20 : 25, u, n, look)}</svg><div><strong>${name}</strong><br><span>${about}</span></div></div>`,
+  renderGuide();
+}
+
+/** The key in How to play. */
+function renderGuide() {
+  $('units').innerHTML = (words.plain ? ARMY_GUIDE : UNIT_GUIDE).map(([u, n, look, name, about]) =>
+    `<div class="row"><svg width="84" height="50" viewBox="0 0 84 50" aria-hidden="true" font-family="Figtree,sans-serif">${token(mode, 'p', 42, look.tr ? 20 : 25, u, n, look)}</svg><div><strong>${name}</strong><br><span>${about}</span></div></div>`,
   ).join('');
 }
 
@@ -404,8 +455,30 @@ $('mode').onclick = () => {
 };
 $('help').onclick = () => helpDialog.showModal();
 $('play').onclick = () => helpDialog.close();
-$('newS').onclick = () => { helpDialog.close(); start(false); };
-$('newH').onclick = () => { helpDialog.close(); start(true); };
+$('newgame').onclick = () => { helpDialog.close(); openNew(); };
+$('how').onclick = () => helpDialog.showModal();
+$('cancel').onclick = () => newDialog.close();
+newForm.onchange = () => {
+  // show the view straight away
+  const view = String(new FormData(newForm).get('view'));
+  saveMode(view === 'auto' ? null : (view as Mode));
+  setMode(loadMode() ?? systemMode());
+  render();
+};
+newForm.onsubmit = () => {
+  const f = new FormData(newForm);
+  start(VARIATIONS.find((r) => r.id === f.get('variation'))!, f.get('level') === 'hard');
+};
+/** The new-game screen, set to what is being played now. */
+function openNew() {
+  const choose = (name: string, value: string) => {
+    (newForm.elements.namedItem(name) as RadioNodeList).value = value;
+  };
+  choose('variation', E.rules.id);
+  choose('level', G.hard ? 'hard' : 'standard');
+  choose('view', loadMode() ?? 'auto');
+  newDialog.showModal();
+}
 
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 const systemMode = (): Mode => (systemDark.matches ? 'dark' : 'light');
@@ -418,15 +491,16 @@ setMode(loadMode() ?? systemMode());
 
 const saved = loadGame();
 if (saved) {
-  G = saved;
+  useRules(saved.rules);
+  G = saved.state;
   if (G.side === 'e' && !G.over) void enemyTurn(cutOff(), 'Picking up where you left off.');
   else {
     note = G.over ? null : { h: 'Welcome back', t: 'Your game is where you left it.' };
     render();
   }
 } else {
-  start(false);
-  if (firstVisit()) helpDialog.showModal();
+  start(COMBINED_ARMS, false);
+  if (firstVisit()) openNew();
 }
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator)

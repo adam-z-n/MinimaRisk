@@ -1,12 +1,15 @@
 // Plays full games to measure balance. Batches run side by side, each with its own seed,
 // so results don't depend on how many run at once.
-// usage: node tools/simulate.ts [planner games per level, default 6]
+// usage: node tools/simulate.ts [classic] [depots] [planner games per level, default 6]
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { clone, COMBINED_ARMS, createEngine, seeded, total, VANTRY } from '../src/engine/index.ts';
-import type { GameState, Order, OrderResult, Rng } from '../src/engine/index.ts';
+import { CLASSIC, clone, COMBINED_ARMS, createEngine, seeded, total, VANTRY } from '../src/engine/index.ts';
+import type { GameState, Order, OrderResult, Rng, Rules } from '../src/engine/index.ts';
 
-const E = createEngine(VANTRY, COMBINED_ARMS);
+const args = process.argv.slice(2);
+const rules: Rules = { ...(args.includes('classic') ? CLASSIC : COMBINED_ARMS) };
+if (args.includes('depots')) rules.reinforcements = { kind: 'depots' };
+const E = createEngine(VANTRY, rules);
 interface Batch { hard: boolean; label: string; planner: boolean; games: number; noise: number }
 
 function check(s: GameState, ev?: OrderResult) {
@@ -98,7 +101,8 @@ function run(b: Batch) {
 
 if (!isMainThread) parentPort!.postMessage(run(workerData));
 else {
-  const planned = Number(process.argv[2]) || 6;
+  const planned = Number(args.find((a) => /^\d+$/.test(a)) ?? 6);
+  console.log(`${rules.id}, reinforcements by ${rules.reinforcements.kind}\n`);
   const batches: Batch[] = [false, true].flatMap((hard) => [
     { hard, label: 'one order ahead:', planner: false, games: 100, noise: 0.3 },
     { hard, label: 'careless:       ', planner: false, games: 100, noise: 4 },
@@ -111,7 +115,7 @@ else {
     for (let i = queue.shift(); i !== undefined; i = queue.shift()) {
       const job = i;
       results[job] = await new Promise<string>((ok, fail) =>
-        new Worker(new URL(import.meta.url), { workerData: batches[job] }).once('message', ok).once('error', fail),
+        new Worker(new URL(import.meta.url), { workerData: batches[job], argv: args }).once('message', ok).once('error', fail),
       );
     }
   };

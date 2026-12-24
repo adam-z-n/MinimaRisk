@@ -14,7 +14,7 @@ Simulated win rates for a computer player that plans ahead: Standard 19 of 30, H
 1. **Playable on iPhone. Done.** The prototype as a web app on GitHub Pages, installable to the Home Screen.
 2. **Playtest.** Answer the open questions above. Step 3 can run alongside; hold rule changes until it is done.
 3. **Foundation. Done.** Port the engine to TypeScript with its tests passing, and prove it plays the same as the prototype on seeded games. The variation, map and reinforcement rule become settings passed to the engine, not constants inside it. Then move the board over and add offline play.
-4. **Two variations.** Add the single-army version, and a new-game screen for variation, board size, difficulty and view.
+4. **Two variations. Done.** Add the single-army version, and a new-game screen for variation, board size, difficulty and view.
 5. **Board sizes.** Needs code that builds region shapes from points.
 6. **Stronger opponent.** Look ahead past one order, respect hidden information, and give rival commanders distinct styles.
 7. **Variety.** Generated maps with deliberate chokepoints, varied goals (hold, break out, capture, survive), and one map twist per game such as rivers freezing in winter.
@@ -26,10 +26,7 @@ Settle the open questions before step 5, since every extra map multiplies the co
 ## The two variations
 Working names: Combined Arms (the prototype's rules) and Classic (one army type).
 
-Proposed for Classic, not yet agreed:
-- Supply stays. It is what sets the game apart from Risk.
-- Groups can be split. Today a unit type always moves at full strength, so with one type a group could never leave anyone behind.
-- No shelling, scouting, fort building or mine clearing, since those belong to unit types. Digging in stays. Hidden groups and minefields need a decision.
+Both are built. The rules for each are in `docs/rules.md`, and the settings in `src/engine/variations.ts`.
 
 ## Board sizes
 Proposed: Small about 15 regions, Standard 25 (today's map), Large about 35. Turn limit and starting strength scale with size. Three orders a turn stays fixed.
@@ -42,7 +39,20 @@ Proposed: Small about 15 regions, Standard 25 (today's map), Large about 35. Tur
 | C. Areas | A bonus for holding a whole group of regions | Familiar from Risk | More to read on a small screen |
 | D. Schedule | Each side gets a fixed number on known turns | Easiest to balance, no runaway leader | Land matters less |
 
-Suggested to test first: B against A, for both variations.
+Simulated on 2026-12-23: A against B, with depots at Corvane, Fenwick, Eastlock, Millrace and Harrow. Player wins, and cut-off groups destroyed per game for the one-order-ahead player:
+
+| Game | Player | A. Land | B. Depots | Destroyed, A | Destroyed, B |
+|---|---|---|---|---|---|
+| Combined Arms, Standard | One order ahead | 26/100 | 34/100 | 0.6 | 1.0 |
+| Combined Arms, Standard | Careless | 10/100 | 18/100 | | |
+| Combined Arms, Hard | One order ahead | 16/100 | 38/100 | 0.9 | 1.3 |
+| Combined Arms, Hard | Careless | 6/100 | 4/100 | | |
+| Classic, Standard | One order ahead | 66/100 | 72/100 | 1.2 | 1.3 |
+| Classic, Standard | Careless | 35/100 | 55/100 | | |
+| Classic, Hard | One order ahead | 47/100 | 38/100 | 2.0 | 2.4 |
+| Classic, Hard | Careless | 21/100 | 16/100 | | |
+
+A 100-game win rate can be off by about 10 either way. Depots make cutting supply matter more in Combined Arms and change little in Classic. Classic is much easier for the player than Combined Arms under either rule. The live game uses A. Undecided.
 
 ## Options: unit types
 | Option | What changes | Good | Risk |

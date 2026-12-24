@@ -8,7 +8,7 @@ export * from './units.ts';
 export { clone } from './rules.ts';
 export { seeded } from './rng.ts';
 export { VANTRY } from './maps.ts';
-export { COMBINED_ARMS } from './variations.ts';
+export { CLASSIC, COMBINED_ARMS, VARIATIONS } from './variations.ts';
 
 /** Rules and computer player for one map and variation. */
 export function createEngine(map: GameMap, rules: Rules) {

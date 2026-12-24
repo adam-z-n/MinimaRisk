@@ -19,6 +19,7 @@ export const VANTRY: GameMap = {
   playerStart: [15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
   forts: [1, 15],
   mines: ['11-15', '12-16', '14-17'],
+  depots: [1, 10, 11, 16, 22],
   setup: {
     p: {
       15: { inf: 5 }, 16: { inf: 5 }, 17: { art: 3 }, 18: { arm: 6 },

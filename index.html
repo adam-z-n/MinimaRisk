@@ -28,12 +28,15 @@
 <p>Take Vantry, marked with a flag, and still hold it when turn 9 ends. You also win by taking Corvane, the enemy’s supply source. You lose at once if Harrow, yours, falls.</p>
 <h3>Your turn</h3>
 <ul>
-<li>You get three orders. Each unit can take one per turn.</li>
-<li>Tap a group, choose which units go, then tap a highlighted region.</li>
-<li>Crossing a minefield costs two orders, unless engineers are along to clear it.</li>
+<li>You get three orders. Each <span class="ca">unit</span><span class="cl">group</span> can take one per turn.</li>
+<li class="ca">Tap a group, choose which units go, then tap a highlighted region.</li>
+<li class="cl">Tap a group, choose how many armies go, then tap a highlighted region.</li>
+<li class="cl">Armies that stay behind can still take an order. Armies that join a group use up that group’s order.</li>
+<li class="cl">A region holds up to 10 armies. If you send them all, the enemy can walk in.</li>
+<li class="ca">Crossing a minefield costs two orders, unless engineers are along to clear it.</li>
 </ul>
-<h3>Combined arms</h3>
-<p>Any mix of units can share a region, up to 10 strength. Mixing infantry, armor and artillery adds 1 for each type beyond the first, in attack and defense.</p>
+<h3 class="ca">Combined arms</h3>
+<p class="ca">Any mix of units can share a region, up to 10 strength. Mixing infantry, armor and artillery adds 1 for each type beyond the first, in attack and defense.</p>
 <h3>Supply</h3>
 <ul>
 <li>A group is supplied if it’s linked to its source through regions its side holds.</li>
@@ -43,8 +46,9 @@
 <ul>
 <li>Every 5 regions you hold in supply bring 1 reinforcement a turn. Leftover regions and unspent reinforcements carry over.</li>
 <li>Spend them on supplied groups, once per group each turn. It doesn’t use an order.</li>
-<li>Infantry, engineers and recon cost 1. Armor and artillery cost 2.</li>
-<li>Groups can only add types they already have. Harrow can add any type.</li>
+<li class="cl">Harrow can raise a new army when it’s empty.</li>
+<li class="ca">Infantry, engineers and recon cost 1. Armor and artillery cost 2.</li>
+<li class="ca">Groups can only add types they already have. Harrow can add any type.</li>
 </ul>
 <h3>Fighting</h3>
 <ul>
@@ -52,9 +56,30 @@
 <li>The loser drops a third of its strength, at least 2. The winner loses 1.</li>
 <li>A beaten defender falls back to a supplied region next to it. With nowhere to go, it’s destroyed. So cut it off first.</li>
 </ul>
-<h3>Units</h3>
+<h3>On the board</h3>
 <div id="units"></div>
-<div class="acts"><button class="main" id="play">Play</button><button id="newS">New game</button><button id="newH">New hard game</button></div>
+<div class="acts"><button class="main" id="play">Play</button><button id="newgame">New game</button></div>
+</dialog>
+
+<dialog id="new" aria-labelledby="nt">
+<form id="newform" method="dialog">
+<h2 id="nt">New game</h2>
+<fieldset><legend>Game</legend>
+<label class="opt"><input type="radio" name="variation" value="combined-arms" checked><span><strong>Combined Arms</strong><br>Five unit types, hidden enemies, minefields</span></label>
+<label class="opt"><input type="radio" name="variation" value="classic"><span><strong>Classic</strong><br>One kind of army. You choose how many to send</span></label>
+</fieldset>
+<fieldset class="side"><legend>Difficulty</legend>
+<label class="opt"><input type="radio" name="level" value="standard" checked><strong>Standard</strong></label>
+<label class="opt"><input type="radio" name="level" value="hard"><strong>Hard</strong></label>
+</fieldset>
+<fieldset class="side"><legend>View</legend>
+<label class="opt"><input type="radio" name="view" value="auto" checked><strong>Auto</strong></label>
+<label class="opt"><input type="radio" name="view" value="light"><strong>Light</strong></label>
+<label class="opt"><input type="radio" name="view" value="dark"><strong>Dark</strong></label>
+</fieldset>
+<p class="fine">Starting replaces the game in progress.</p>
+<div class="acts"><button class="main" id="startnew">Start</button><button type="button" id="how">How to play</button><button type="button" id="cancel">Cancel</button></div>
+</form>
 </dialog>
 
 <script type="module" src="/src/ui/main.ts"></script>

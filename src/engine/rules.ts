@@ -1,5 +1,5 @@
 import type { GameMap, GameState, Group, Order, OrderResult, Rng, Rules, Side, Units, UnitType } from './types.ts';
-import { defeatLoss, fresh, holdStrength, kinds, lose, mix, part, PRICE, total } from './units.ts';
+import { defeatLoss, detachment, fresh, holdStrength, kinds, lose, mix, PRICE, total } from './units.ts';
 
 export const other = (s: Side): Side => (s === 'p' ? 'e' : 'p');
 const routeKey = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
@@ -20,6 +20,9 @@ export const occupied = (s: GameState) => Object.keys(s.a).map(Number);
 /** The rules for one map and one set of settings. */
 export function createRules(map: GameMap, rules: Rules) {
   const { sources, goal } = map;
+  if (rules.splitGroups && rules.unitTypes.length !== 1) throw Error('Splitting groups needs a single unit type');
+  /** Starting units, as plain armies of the same strength when there is one type. */
+  const enlist = (u: Units): Units => (rules.unitTypes.length === 1 ? { [rules.unitTypes[0]]: total(u) } : { ...u });
   const regions = Object.keys(map.names).map(Number);
   const near: Record<number, number[]> = {};
   for (const i of regions) near[i] = [];
@@ -49,14 +52,14 @@ export function createRules(map: GameMap, rules: Rules) {
     const s: GameState = {
       v: 2, turn: 1, side: 'p', orders: rules.ordersPerTurn, own: {},
       forts: Object.fromEntries(map.forts.map((r) => [r, 1])),
-      mines: Object.fromEntries(map.mines.map((m) => [m, 1])),
+      mines: Object.fromEntries((rules.minefields ? map.mines : []).map((m) => [m, 1])),
       a: {}, pool: { p: 0, e: 0 }, carry: { p: 0, e: 0 }, over: null, hard,
     };
     for (const i of regions) s.own[i] = map.playerStart.includes(i) ? 'p' : 'e';
     for (const k of ['p', 'e'] as const)
       for (const r of Object.keys(map.setup[k]).map(Number)) {
         const u = (!hard && map.standardSetup[r]) || map.setup[k][r];
-        s.a[r] = { s: k, u: { ...u }, tr: false, seen: k === 'p', done: {}, fed: false };
+        s.a[r] = { s: k, u: enlist(u), tr: false, seen: k === 'p' || !rules.hiddenGroups, done: {}, fed: false };
       }
     income(s);
     return s;
@@ -78,8 +81,8 @@ export function createRules(map: GameMap, rules: Rules) {
   }
 
   /** Attacking strength of the chosen types. Armor alone attacks forts at -1. */
-  function atk(s: GameState, from: number, to: number, types?: UnitType[]) {
-    const u = part(s.a[from].u, types || kinds(s.a[from].u));
+  function atk(s: GameState, from: number, to: number, types?: UnitType[], n?: number) {
+    const u = detachment(s.a[from].u, types || kinds(s.a[from].u), n);
     return total(u) + mix(u) - (s.forts[to] && kinds(u).every((t) => t === 'arm') ? 1 : 0);
   }
 
@@ -89,8 +92,11 @@ export function createRules(map: GameMap, rules: Rules) {
     return holdStrength(g.u, (sup || supplied(s, g.s)).has(r)) + (s.forts[r] ? 2 : 0) + (g.tr ? 1 : 0);
   }
 
-  /** Legal orders for the chosen unit types in a region. */
-  function actions(s: GameState, from: number, chosen?: UnitType[], sup?: Set<number>): Order[] {
+  /**
+   * Legal orders for the chosen unit types in a region. Where groups can split,
+   * `count` is how many armies go; leave it out to send them all.
+   */
+  function actions(s: GameState, from: number, chosen?: UnitType[], sup?: Set<number>, count?: number): Order[] {
     const g = s.a[from];
     const out: Order[] = [];
     if (!g || g.s !== s.side || s.orders < 1 || s.over) return out;
@@ -101,7 +107,8 @@ export function createRules(map: GameMap, rules: Rules) {
     const types = (chosen || can).filter((t) => can.includes(t));
     if (!types.length) return out;
 
-    const u = part(g.u, types);
+    const n = rules.splitGroups ? Math.max(1, Math.min(count ?? Infinity, total(g.u))) : undefined;
+    const u = detachment(g.u, types, n);
     const only = (t: UnitType) => types.every((x) => x === t);
     const best: Record<number, Order> = {};
     const add = (to: number, path: number[]) => {
@@ -120,7 +127,7 @@ export function createRules(map: GameMap, rules: Rules) {
         cost = 1;
       } else t = 'attack';
       if (cost > s.orders) return;
-      if (!best[to] || best[to].cost > cost) best[to] = { t, from, to, cost, path, types };
+      if (!best[to] || best[to].cost > cost) best[to] = { t, from, to, cost, path, types, ...(n && { n }) };
     };
     for (const x of near[from]) {
       add(x, [from, x]);
@@ -132,7 +139,7 @@ export function createRules(map: GameMap, rules: Rules) {
     return out;
   }
 
-  /** Every legal order for the side to play, over every choice of unit types. */
+  /** Every legal order for the side to play, over every choice of unit types or number of armies. */
   function allActions(s: GameState): Order[] {
     const sup = supplied(s, s.side);
     const out: Order[] = [];
@@ -140,6 +147,11 @@ export function createRules(map: GameMap, rules: Rules) {
       const g = s.a[r];
       if (g.s !== s.side) continue;
       const f = fresh(g);
+      if (rules.splitGroups) {
+        for (let n = f.length ? total(g.u) : 0; n > 0; n--)
+          for (const x of actions(s, r, f, sup, n)) if (x.types || n === 1) out.push(x);
+        continue;
+      }
       for (let m = 1; m < 1 << f.length; m++) {
         const types = f.filter((_, i) => (m >> i) & 1);
         // orders without types are the same for every choice, so keep them once
@@ -179,13 +191,15 @@ export function createRules(map: GameMap, rules: Rules) {
     }
   }
 
-  function split(s: GameState, from: number, types: UnitType[]): Units {
+  /** Takes the units an order sends out of their region. */
+  function split(s: GameState, from: number, types: UnitType[], n?: number): Units {
     const g = s.a[from];
     const u: Units = {};
     for (const t of types)
       if (g.u[t]) {
-        u[t] = g.u[t];
-        delete g.u[t];
+        u[t] = Math.min(n ?? Infinity, g.u[t]!);
+        g.u[t] = g.u[t]! - u[t]!;
+        if (!g.u[t]) delete g.u[t];
       }
     if (!kinds(g.u).length) delete s.a[from];
     return u;
@@ -198,7 +212,7 @@ export function createRules(map: GameMap, rules: Rules) {
   function apply(s: GameState, act: Order, force?: 'win' | 'loss', rng: Rng = Math.random): OrderResult {
     const g = s.a[act.from];
     const k = g.s;
-    const ev: OrderResult = { ...act, side: k, u: part(g.u, act.types || kinds(g.u)) };
+    const ev: OrderResult = { ...act, side: k, u: detachment(g.u, act.types || kinds(g.u), act.n) };
     s.orders -= act.cost;
     const path = act.path || [];
     if (act.types?.includes('eng'))
@@ -247,7 +261,7 @@ export function createRules(map: GameMap, rules: Rules) {
         break;
       default: {
         const seen = g.seen;
-        const u = split(s, act.from, act.types!);
+        const u = split(s, act.from, act.types!, act.n);
         if (act.t === 'take') capture(s, act.to, k);
         put(s, act.to, k, u, true, seen);
       }
@@ -263,7 +277,7 @@ export function createRules(map: GameMap, rules: Rules) {
     const d = s.a[act.to];
     const k = g.s;
     const cut = !supplied(s, d.s).has(act.to);
-    const A = atk(s, act.from, act.to, act.types);
+    const A = atk(s, act.from, act.to, act.types, act.n);
     const D = def(s, act.to);
     let ra: number | undefined;
     let rd: number | undefined;
@@ -277,7 +291,7 @@ export function createRules(map: GameMap, rules: Rules) {
     Object.assign(ev, { A, D, ra, rd, win, cut, dn: total(d.u) });
     d.seen = true;
     g.seen = true;
-    const u = split(s, act.from, act.types!);
+    const u = split(s, act.from, act.types!, act.n);
 
     if (win) {
       delete s.a[act.to];
@@ -304,8 +318,14 @@ export function createRules(map: GameMap, rules: Rules) {
   /** Adds this turn's reinforcements for the side to play. */
   function income(s: GameState) {
     const k = s.side;
+    const sup = supplied(s, k);
+    if (rules.reinforcements.kind === 'depots') {
+      const n = map.depots.filter((r) => sup.has(r)).length;
+      s.pool[k] += n;
+      return n;
+    }
     const { per } = rules.reinforcements;
-    const c = s.carry[k] + supplied(s, k).size;
+    const c = s.carry[k] + sup.size;
     const n = Math.floor(c / per);
     s.carry[k] = c % per;
     s.pool[k] += n;
@@ -326,7 +346,7 @@ export function createRules(map: GameMap, rules: Rules) {
     const k = s.side;
     s.pool[k] -= PRICE[t];
     if (s.a[r]) s.a[r].u[t] = (s.a[r].u[t] || 0) + 1;
-    else s.a[r] = { s: k, u: { [t]: 1 }, tr: false, seen: k === 'p', done: {}, fed: false };
+    else s.a[r] = { s: k, u: { [t]: 1 }, tr: false, seen: k === 'p' || !rules.hiddenGroups, done: {}, fed: false };
     s.a[r].fed = true;
   }
 

@@ -1,5 +1,16 @@
 # Rules, as built
 
+There are two variations, chosen on the new-game screen. The rules below are for Combined Arms. Classic uses the same ones except where the next section says otherwise.
+
+## Classic
+- One kind of army. Every group is a number, up to 10, and each army costs 1 reinforcement.
+- The player chooses how many armies go with an order. The rest stay, and can still take an order this turn.
+- Armies that join a group use up that group's order for the turn.
+- Only the armies sent fight. After a failed attack the survivors return to the group they left.
+- All enemy groups are visible, and there are no minefields. The starting forts stay, but no new ones can be built.
+- Each side starts with the same strength in the same regions as in Combined Arms.
+- No combined-arms bonus, shelling or scouting. Supply, digging in, fighting and reinforcements are unchanged.
+
 ## Winning
 - Hold Vantry when turn 9 ends (after the enemy's ninth turn).
 - Taking Corvane, the enemy's supply source, wins at once. Losing Harrow, yours, loses at once.

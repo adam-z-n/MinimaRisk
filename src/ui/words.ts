@@ -1,22 +1,39 @@
 // Turns game facts into the sentences the player reads.
-import { frail, kinds, mix, odds, total, UNIT_NAME } from '../engine/index.ts';
-import type { Engine, GameState, Order, OrderResult, Units } from '../engine/index.ts';
+import { detachment, frail, kinds, mix, odds, total, UNIT_NAME } from '../engine/index.ts';
+import type { Engine, GameState, Order, OrderResult, Side, Units, UnitType } from '../engine/index.ts';
 
 const lastAnd = (s: string) => s.replace(/, ([^,]*)$/, ' and $1');
 export const many = (n: number, w: string) => n + ' ' + w + (n === 1 ? '' : 's');
-export const listUnits = (u: Units) => lastAnd(kinds(u).map((t) => UNIT_NAME[t] + ' ' + u[t]).join(', '));
 
 export function createWords(E: Engine) {
   const NAMES = E.map.names;
+  /** one army type, so groups are just numbers */
+  const plain = E.rules.unitTypes.length === 1;
+  const unitName = (t: UnitType) => (plain ? 'Army' : UNIT_NAME[t]);
+
+  /** 'Infantry 5 and Armor 4', or '5 armies' */
+  function units(u: Units, side: Side = 'p') {
+    if (plain) return `${total(u)} ${side === 'e' ? 'enemy ' : ''}${total(u) === 1 ? 'army' : 'armies'}`;
+    const list = lastAnd(kinds(u).map((t) => UNIT_NAME[t] + ' ' + u[t]).join(', '));
+    return side === 'e' ? 'Enemy ' + list.toLowerCase() : list;
+  }
+
+  /** How the armies or units sent add up in an attack. */
+  const sent = (s: GameState, a: Order) => detachment(s.a[a.from].u, a.types!, a.n);
+
+  const incomeRule = () => {
+    const r = E.rules.reinforcements;
+    return r.kind === 'land' ? `Every ${r.per} bring 1 reinforcement a turn.` : 'Each depot among them brings 1 reinforcement a turn.';
+  };
   const names = (l: number[]) => lastAnd(l.map((i) => NAMES[i]).join(', '));
 
   const chance = (s: GameState, a: Order) =>
-    Math.round(odds(E.atk(s, a.from, a.to, a.types) - E.def(s, a.to)) * 100) + '%';
+    Math.round(odds(E.atk(s, a.from, a.to, a.types, a.n) - E.def(s, a.to)) * 100) + '%';
 
   /** For screen readers. */
   function regionLabel(s: GameState, i: number, cut: boolean) {
     const g = s.a[i];
-    const group = g ? ', ' + (g.s === 'e' && !g.seen ? 'unscouted group' : listUnits(g.u)) : ', empty';
+    const group = g ? ', ' + (g.s === 'e' && !g.seen ? 'unscouted group' : units(g.u)) : ', empty';
     return `${NAMES[i]}, ${s.own[i] === 'p' ? 'yours' : 'enemy'}${cut ? ', cut off' : ''}${group}`;
   }
 
@@ -41,7 +58,7 @@ export function createWords(E: Engine) {
     const to = NAMES[ev.to];
     const me = ev.side === 'p';
     const seen = me || (s.a[ev.to] && s.a[ev.to].seen);
-    const who = me ? listUnits(ev.u) : 'Enemy ' + listUnits(ev.u).toLowerCase();
+    const who = units(ev.u, ev.side);
     switch (ev.t) {
       case 'attack': {
         const h = ev.win
@@ -67,7 +84,7 @@ export function createWords(E: Engine) {
         return { h: me ? `Fort built at ${to}` : `The enemy built a fort at ${to}`, t: '+2 defense. Lost if the region falls.' };
       default:
         return {
-          h: me ? `${who} now in ${to}`
+          h: me ? `${who} ${plain ? 'moved to' : 'now in'} ${to}`
             : ev.t === 'take' ? `The enemy walked into ${to}`
             : `${seen ? who : 'A hidden group'} moved to ${to}`,
           t: (ev.cleared ? 'Minefield cleared. ' : '') + (me ? hint : ''),
@@ -75,6 +92,6 @@ export function createWords(E: Engine) {
     }
   }
 
-  return { names, chance, regionLabel, defenseParts, tell };
+  return { plain, unitName, units, sent, incomeRule, names, chance, regionLabel, defenseParts, tell };
 }
 export type Words = ReturnType<typeof createWords>;

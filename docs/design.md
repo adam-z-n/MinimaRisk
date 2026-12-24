@@ -6,6 +6,7 @@ Embossed paper: your land is raised, enemy land is pressed in, and every region 
 
 ## The same in both modes
 - Your groups are rounded and the brightest thing on the board. Enemy groups are square.
+- In Classic a group is only its number, with no unit marks.
 - Units use simple marks based on standard military map symbols: cross (infantry), oval (armor), dot (artillery), bracket (engineers), slash (recon).
 - Supplied routes are solid, contested routes dotted, cut routes red and dashed.
 - A fort is a second outline. Being dug in is a zigzag under the group. Minefields are three asterisks on the route.

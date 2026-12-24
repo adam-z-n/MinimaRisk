@@ -7,6 +7,7 @@ const VALUE: Record<UnitType, number> = { inf: 1, arm: 1.3, art: 1.35, eng: 0.95
 /** The computer player: scores the likely result of every legal order and takes the best. */
 export function createComputer(R: RulesEngine) {
   const { goal, sources } = R.map;
+  const depots = R.rules.reinforcements.kind === 'depots' ? R.map.depots : [];
 
   /** How good the position looks for side k. */
   function score(s: GameState, k: Side) {
@@ -39,6 +40,7 @@ export function createComputer(R: RulesEngine) {
       v += sign * (sup[s.own[i]].has(i) ? 0.4 : -0.1);
       if (s.forts[i]) v += sign * 0.5;
     }
+    for (const i of depots) if (sup[s.own[i]].has(i)) v += (s.own[i] === k ? 1 : -1) * 1.5;
     v += (s.pool[k] - s.pool[other(k)]) * 0.7;
     const g = s.own[goal] === k ? 1 : -1;
     v += g * (5 + s.turn * 1.1);
@@ -61,7 +63,7 @@ export function createComputer(R: RulesEngine) {
       return score(c, k);
     };
     if (act.t === 'attack') {
-      const p = odds(R.atk(s, act.from, act.to, act.types) - R.def(s, act.to));
+      const p = odds(R.atk(s, act.from, act.to, act.types, act.n) - R.def(s, act.to));
       return (p ? p * run('win') : 0) + (p < 1 ? (1 - p) * run('loss') : 0);
     }
     if (act.t === 'bomb') return (run('win') + run('loss')) / 2;
