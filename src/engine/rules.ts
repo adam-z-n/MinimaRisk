@@ -51,7 +51,10 @@ export function createRules(map: GameMap, rules: Rules) {
   function newGame(hard = false): GameState {
     const s: GameState = {
       v: 2, turn: 1, side: 'p', orders: rules.ordersPerTurn, own: {},
-      forts: Object.fromEntries(map.forts.map((r) => [r, 1])),
+      // a fort on the source the player has to take would make it close to impossible
+      forts: Object.fromEntries(
+        map.forts.filter((r) => rules.victory === 'hold' || r !== sources.e).map((r) => [r, 1]),
+      ),
       mines: Object.fromEntries((rules.minefields ? map.mines : []).map((m) => [m, 1])),
       a: {}, pool: { p: 0, e: 0 }, carry: { p: 0, e: 0 }, over: null, hard,
     };
@@ -61,8 +64,25 @@ export function createRules(map: GameMap, rules: Rules) {
         const u = (!hard && map.standardSetup[r]) || map.setup[k][r];
         s.a[r] = { s: k, u: enlist(u), tr: false, seen: k === 'p' || !rules.hiddenGroups, done: {}, fed: false };
       }
+    adjustEnemy(s, hard ? rules.enemyBonus.hard : rules.enemyBonus.standard);
     income(s);
     return s;
+  }
+
+  /** Spreads extra armies over the enemy's groups, nearest the goal first, or thins out the largest. */
+  function adjustEnemy(s: GameState, bonus: number) {
+    const enemy = occupied(s).filter((r) => s.a[r].s === 'e').sort((x, y) => goalDistance[x] - goalDistance[y] || x - y);
+    const largest = (r: number) => kinds(s.a[r].u).sort((x, y) => s.a[r].u[y]! - s.a[r].u[x]!)[0];
+    for (let left = bonus, i = 0; left > 0 && i < 100; i++) {
+      const r = enemy[i % enemy.length];
+      if (total(s.a[r].u) >= rules.groupLimit) continue;
+      s.a[r].u[largest(r)]!++;
+      left--;
+    }
+    for (let left = -bonus; left > 0; left--) {
+      const r = [...enemy].sort((x, y) => total(s.a[y].u) - total(s.a[x].u))[0];
+      if (total(s.a[r].u) > 1) s.a[r].u[largest(r)]!--;
+    }
   }
 
   /** Every region linked to its side's source through that side's land. */
@@ -357,7 +377,7 @@ export function createRules(map: GameMap, rules: Rules) {
     }
     if (s.side === 'p') s.side = 'e';
     else {
-      if (s.turn >= rules.lastTurn && !s.over) s.over = { win: s.own[goal] === 'p', why: 'time' };
+      if (s.turn >= rules.lastTurn && !s.over) s.over = { win: rules.victory === 'hold' && s.own[goal] === 'p', why: 'time' };
       else s.turn++;
       s.side = 'p';
     }
@@ -366,7 +386,7 @@ export function createRules(map: GameMap, rules: Rules) {
   }
 
   return {
-    map, rules, regions, near, goalDistance,
+    map, rules, regions, near, goalDistance, sourceDistance,
     newGame, supplied, atk, def, actions, allActions, apply, income, feeds, feed, endTurn,
   };
 }

@@ -15,21 +15,25 @@ Simulated win rates for a computer player that plans ahead: Standard 19 of 30, H
 2. **Playtest.** Answer the open questions above. Step 3 can run alongside; hold rule changes until it is done.
 3. **Foundation. Done.** Port the engine to TypeScript with its tests passing, and prove it plays the same as the prototype on seeded games. The variation, map and reinforcement rule become settings passed to the engine, not constants inside it. Then move the board over and add offline play.
 4. **Two variations. Done.** Add the single-army version, and a new-game screen for variation, board size, difficulty and view.
-5. **Board sizes.** Needs code that builds region shapes from points.
+5. **Board sizes. Done.** Random boards in three sizes, and a choice of two goals.
 6. **Stronger opponent.** Look ahead past one order, respect hidden information, and give rival commanders distinct styles.
-7. **Variety.** Generated maps with deliberate chokepoints, varied goals (hold, break out, capture, survive), and one map twist per game such as rivers freezing in winter.
+7. **More variety.** Further goals (break out, survive), and one map twist per game such as rivers freezing in winter.
 8. **Between-game choices.** A three-perk draft at the start of each game.
 9. **Phone polish.** Teaching the rules through play, sound, and app store builds if wanted.
 
-Settle the open questions before step 5, since every extra map multiplies the cost of rule changes. Steps 7 and 8 are ideas floated early on, not commitments.
+Any rule change now needs the balance table retuned for every board and goal. Steps 7 and 8 are ideas floated early on, not commitments.
 
 ## The two variations
 Working names: Combined Arms (the prototype's rules) and Classic (one army type).
 
 Both are built. The rules for each are in `docs/rules.md`, and the settings in `src/engine/variations.ts`.
 
-## Board sizes
-Proposed: Small about 15 regions, Standard 25 (today's map), Large about 35. Turn limit and starting strength scale with size. Three orders a turn stays fixed.
+## Boards and difficulty
+Built: the original map, and random boards of 15, 25 and 35 regions, with two goals. Rules are in `docs/rules.md`.
+
+Difficulty is set by adding armies to the enemy's start. The aim is that a player who looks one order ahead wins about 1 game in 4 on Standard and 1 in 7 on Hard. Measured on 200 games each, on boards not used for tuning, every combination landed between 19% and 33% on Standard and between 11% and 20% on Hard. A person who plans ahead should do better.
+
+On small boards most losses come from the enemy taking the player's source, not from running out of turns. Watch for this in playtesting.
 
 ## Options: reinforcements
 | Option | How it works | Good | Risk |
@@ -52,7 +56,7 @@ Simulated on 2026-12-23: A against B, with depots at Corvane, Fenwick, Eastlock,
 | Classic, Hard | One order ahead | 47/100 | 38/100 | 2.0 | 2.4 |
 | Classic, Hard | Careless | 21/100 | 16/100 | | |
 
-A 100-game win rate can be off by about 10 either way. Depots make cutting supply matter more in Combined Arms and change little in Classic. Classic is much easier for the player than Combined Arms under either rule. The live game uses A. Undecided.
+A 100-game win rate can be off by about 10 either way. Depots make cutting supply matter more in Combined Arms and change little in Classic. These were measured before Classic was made harder. The live game uses A. Undecided.
 
 ## Options: unit types
 | Option | What changes | Good | Risk |
@@ -68,6 +72,5 @@ Suggested: keep five through playtesting, then compare 2 and 4.
 Decided: a web app first, played on an iPhone from the Home Screen. TypeScript with the current SVG board. The same code can be wrapped for the app stores later with a tool such as Capacitor.
 
 ## Known limits
-- `src/ui/shapes.ts` holds outlines for this one map. Generated maps need code that builds region shapes from points.
 - The computer thinks one order ahead and sees hidden groups.
 - Enemy groups that are both hidden and cut off show a plain "?", without the red dashed outline.

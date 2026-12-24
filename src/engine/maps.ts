@@ -6,6 +6,8 @@ const ROUTES =
 /** The prototype's hand-made map of 25 regions. */
 export const VANTRY: GameMap = {
   id: 'vantry-25',
+  size: 'original',
+  turns: 9,
   names: {
     1: 'Corvane', 2: 'Aldern', 3: 'Brask', 4: 'Sorrel', 5: 'Highmoor',
     6: 'Kestrel', 7: 'Dunmere', 8: 'Marrow', 9: 'Vantry', 10: 'Fenwick',

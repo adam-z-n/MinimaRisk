@@ -1,20 +1,22 @@
-import { clone, COMBINED_ARMS, createEngine, detachment, fresh, kinds, mix, PRICE, total, UNIT_NAME, UNIT_TYPES, VANTRY, VARIATIONS } from '../engine/index.ts';
-import type { GameState, Group, Order, Rules, UnitType } from '../engine/index.ts';
+import { clone, COMBINED_ARMS, createEngine, detachment, fresh, gameRules, generateBoard, kinds, mix, PRICE, total, UNIT_NAME, UNIT_TYPES, VANTRY, VARIATIONS } from '../engine/index.ts';
+import type { BoardSize, GameState, Group, Order, UnitType, Victory } from '../engine/index.ts';
 import { drawBoard } from './board.ts';
 import { glyph, PAGE_COLOR, token, type Mode, type TokenLook } from './draw.ts';
-import { VANTRY_SHAPES } from './shapes.ts';
-import { firstVisit, loadGame, loadMode, saveGame, saveMode } from './storage.ts';
+import { shapeBoard, VANTRY_SHAPES } from './shapes.ts';
+import { firstVisit, loadGame, loadMode, saveGame, saveMode, type Setup } from './storage.ts';
 import './style.css';
 import { createWords, many } from './words.ts';
 
-const shapes = VANTRY_SHAPES;
-const NAMES = VANTRY.names;
-const HOME = NAMES[VANTRY.sources.p];
-const TARGET = NAMES[VANTRY.goal];
-
-// these two follow the variation being played
+// these follow the game being played; useSetup changes them together
+let setup: Setup = { variation: COMBINED_ARMS, victory: 'hold', board: null };
 let E = createEngine(VANTRY, COMBINED_ARMS);
 let words = createWords(E);
+let shapes = VANTRY_SHAPES;
+let NAMES = VANTRY.names;
+let HOME = NAMES[VANTRY.sources.p];
+let ENEMY_HOME = NAMES[VANTRY.sources.e];
+/** the town to hold */
+let MIDDLE = NAMES[VANTRY.goal];
 
 const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 const mapEl = $<SVGSVGElement>('map');
@@ -43,14 +45,27 @@ let count = 1;
 /** choosing a reinforcement for the selected region */
 let feeding = false;
 
-const save = () => saveGame(G, E.rules);
+const save = () => saveGame(G, setup);
 /** Orders for what the player has chosen to send. */
 const ordersFrom = (r: number) => E.actions(G, r, pick, undefined, count);
 
-function useRules(rules: Rules) {
-  E = createEngine(VANTRY, rules);
+function useSetup(next: Setup) {
+  setup = next;
+  const map = setup.board ? setup.board.map : VANTRY;
+  E = createEngine(map, gameRules(setup.variation, setup.victory, map));
   words = createWords(E);
-  document.documentElement.dataset.variation = rules.id;
+  shapes = setup.board ? shapeBoard(setup.board) : VANTRY_SHAPES;
+  NAMES = map.names;
+  HOME = NAMES[map.sources.p];
+  ENEMY_HOME = NAMES[map.sources.e];
+  MIDDLE = NAMES[map.goal];
+  const last = E.rules.lastTurn;
+  $('goal').textContent = setup.victory === 'hold' ? `End turn ${last} holding ${MIDDLE}` : `Take ${ENEMY_HOME} by turn ${last}`;
+  document.documentElement.dataset.variation = setup.variation.id;
+  document.documentElement.dataset.victory = setup.victory;
+  // names in How to play
+  const fill: Record<string, string> = { home: HOME, enemy: ENEMY_HOME, middle: MIDDLE, last: String(last) };
+  for (const e of document.querySelectorAll<HTMLElement>('[data-fill]')) e.textContent = fill[e.dataset.fill!];
   renderGuide();
 }
 
@@ -101,13 +116,16 @@ function currentPanel(): Panel {
 function overPanel(): Panel {
   const { win, why } = G.over!;
   const t = why === 'source'
-    ? win ? `${NAMES[E.map.sources.e]} has fallen, and every enemy group is out of supply.`
+    ? win ? `${ENEMY_HOME} has fallen, and every enemy group is out of supply.`
       : `${HOME} has fallen. Your groups have no supply source.`
-    : win ? `${TARGET} is yours at the end of turn ${E.rules.lastTurn}.`
-      : `The enemy holds ${TARGET} at the end of turn ${E.rules.lastTurn}.`;
+    : setup.victory === 'seize' ? `${ENEMY_HOME} still stands at the end of turn ${E.rules.lastTurn}.`
+    : win ? `${MIDDLE} is yours at the end of turn ${E.rules.lastTurn}.`
+      : `The enemy holds ${MIDDLE} at the end of turn ${E.rules.lastTurn}.`;
   return {
     h: win ? 'You win' : 'You lose', t,
-    buttons: [['Play again', () => start(E.rules, G.hard), true], ['New game', openNew]],
+    buttons: setup.board
+      ? [['New board', () => start(anotherBoard(), G.hard), true], ['Same board', () => start(setup, G.hard)], ['New game', openNew]]
+      : [['Play again', () => start(setup, G.hard), true], ['New game', openNew]],
   };
 }
 
@@ -390,14 +408,22 @@ async function enemyTurn(cutBefore: number[], opening: string) {
   render();
 }
 
-function start(rules: Rules, hard: boolean) {
-  useRules(rules);
+/** A new board, passing over any where a name would cover a group. */
+function randomBoard(size: BoardSize) {
+  let board = generateBoard(size, Math.floor(Math.random() * 2 ** 31));
+  for (let i = 0; i < 20 && !shapeBoard(board).clear; i++) board = generateBoard(size, Math.floor(Math.random() * 2 ** 31));
+  return board;
+}
+const anotherBoard = (): Setup => ({ ...setup, board: randomBoard(setup.board!.map.size as BoardSize) });
+
+function start(next: Setup, hard: boolean) {
+  useSetup(next);
   G = E.newGame(hard);
   sel = target = undo = null;
   busy = feeding = false;
   flash = [];
   note = {
-    h: `Take ${TARGET}`,
+    h: `Take ${setup.victory === 'hold' ? MIDDLE : ENEMY_HOME}`,
     t: `Tap a group, then a highlighted region. You have three orders, and ${many(G.pool.p, 'reinforcement')} to place.`,
   };
   save();
@@ -467,7 +493,15 @@ newForm.onchange = () => {
 };
 newForm.onsubmit = () => {
   const f = new FormData(newForm);
-  start(VARIATIONS.find((r) => r.id === f.get('variation'))!, f.get('level') === 'hard');
+  const size = String(f.get('board'));
+  start(
+    {
+      variation: VARIATIONS.find((r) => r.id === f.get('variation'))!,
+      victory: f.get('victory') as Victory,
+      board: size === 'original' ? null : randomBoard(size as BoardSize),
+    },
+    f.get('level') === 'hard',
+  );
 };
 /** The new-game screen, set to what is being played now. */
 function openNew() {
@@ -475,6 +509,8 @@ function openNew() {
     (newForm.elements.namedItem(name) as RadioNodeList).value = value;
   };
   choose('variation', E.rules.id);
+  choose('board', E.map.size);
+  choose('victory', setup.victory);
   choose('level', G.hard ? 'hard' : 'standard');
   choose('view', loadMode() ?? 'auto');
   newDialog.showModal();
@@ -491,7 +527,7 @@ setMode(loadMode() ?? systemMode());
 
 const saved = loadGame();
 if (saved) {
-  useRules(saved.rules);
+  useSetup(saved.setup);
   G = saved.state;
   if (G.side === 'e' && !G.over) void enemyTurn(cutOff(), 'Picking up where you left off.');
   else {
@@ -499,7 +535,7 @@ if (saved) {
     render();
   }
 } else {
-  start(COMBINED_ARMS, false);
+  start(setup, false);
   if (firstVisit()) openNew();
 }
 

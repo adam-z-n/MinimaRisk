@@ -8,12 +8,26 @@ There are two variations, chosen on the new-game screen. The rules below are for
 - Armies that join a group use up that group's order for the turn.
 - Only the armies sent fight. After a failed attack the survivors return to the group they left.
 - All enemy groups are visible, and there are no minefields. The starting forts stay, but no new ones can be built.
-- Each side starts with the same strength in the same regions as in Combined Arms.
+- Groups start in the same regions as in Combined Arms. The enemy gets extra armies to keep the game hard.
 - No combined-arms bonus, shelling or scouting. Supply, digging in, fighting and reinforcements are unchanged.
 
 ## Winning
-- Hold Vantry when turn 9 ends (after the enemy's ninth turn).
-- Taking Corvane, the enemy's supply source, wins at once. Losing Harrow, yours, loses at once.
+The player picks one of two goals on the new-game screen.
+- **Hold the middle:** hold the flagged town when the last turn ends (after the enemy's turn). On the original map that is Vantry, on turn 9.
+- **Take their source:** take the enemy's supply source before the last turn ends, or lose. The game is three turns longer, and the enemy's source has no fort.
+- Under both goals, taking the enemy's source wins at once, and losing your own loses at once.
+
+## Boards
+| Board | Regions | You start with | Turns to hold | Turns to take their source |
+|---|---|---|---|---|
+| Original (hand-made) | 25 | 10 | 9 | 12 |
+| Small (random) | 15 | 6 | 7 | 10 |
+| Medium (random) | 25 | 10 | 9 | 12 |
+| Large (random) | 35 | 14 | 11 | 14 |
+
+- Random boards always have sources at opposite ends, a town to hold near the middle on the enemy's side, some routes missing to make chokepoints, and no dead ends.
+- On small boards the player's source starts with a fort, because the enemy is close enough to rush it.
+- Starting groups grow with the board. The enemy also gets extra armies, or fewer, to keep difficulty even. The table is in `src/engine/balance.ts`.
 
 ## Turn
 - Three orders per turn. Each unit type in a group can take one order per turn.

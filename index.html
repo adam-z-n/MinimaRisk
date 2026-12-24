@@ -25,7 +25,8 @@
 
 <dialog id="rules" aria-labelledby="rt">
 <h2 id="rt">How to play</h2>
-<p>Take Vantry, marked with a flag, and still hold it when turn 9 ends. You also win by taking Corvane, the enemy’s supply source. You lose at once if Harrow, yours, falls.</p>
+<p class="hold">Take <span data-fill="middle"></span>, marked with a flag, and still hold it when turn <span data-fill="last"></span> ends. You also win by taking <span data-fill="enemy"></span>, the enemy’s supply source. You lose at once if <span data-fill="home"></span>, yours, falls.</p>
+<p class="seize">Take <span data-fill="enemy"></span>, the enemy’s supply source, before turn <span data-fill="last"></span> ends. It’s marked with a flag. If it still stands, or if <span data-fill="home"></span>, yours, falls, you lose.</p>
 <h3>Your turn</h3>
 <ul>
 <li>You get three orders. Each <span class="ca">unit</span><span class="cl">group</span> can take one per turn.</li>
@@ -46,9 +47,9 @@
 <ul>
 <li>Every 5 regions you hold in supply bring 1 reinforcement a turn. Leftover regions and unspent reinforcements carry over.</li>
 <li>Spend them on supplied groups, once per group each turn. It doesn’t use an order.</li>
-<li class="cl">Harrow can raise a new army when it’s empty.</li>
+<li class="cl"><span data-fill="home"></span> can raise a new army when it’s empty.</li>
 <li class="ca">Infantry, engineers and recon cost 1. Armor and artillery cost 2.</li>
-<li class="ca">Groups can only add types they already have. Harrow can add any type.</li>
+<li class="ca">Groups can only add types they already have. <span data-fill="home"></span> can add any type.</li>
 </ul>
 <h3>Fighting</h3>
 <ul>
@@ -67,6 +68,16 @@
 <fieldset><legend>Game</legend>
 <label class="opt"><input type="radio" name="variation" value="combined-arms" checked><span><strong>Combined Arms</strong><br>Five unit types, hidden enemies, minefields</span></label>
 <label class="opt"><input type="radio" name="variation" value="classic"><span><strong>Classic</strong><br>One kind of army. You choose how many to send</span></label>
+</fieldset>
+<fieldset class="two"><legend>Board</legend>
+<label class="opt"><input type="radio" name="board" value="original" checked><span><strong>Original</strong><br>25 regions</span></label>
+<label class="opt"><input type="radio" name="board" value="small"><span><strong>Small</strong><br>Random, 15</span></label>
+<label class="opt"><input type="radio" name="board" value="medium"><span><strong>Medium</strong><br>Random, 25</span></label>
+<label class="opt"><input type="radio" name="board" value="large"><span><strong>Large</strong><br>Random, 35</span></label>
+</fieldset>
+<fieldset><legend>To win</legend>
+<label class="opt"><input type="radio" name="victory" value="hold" checked><span><strong>Hold the middle</strong><br>Keep the flagged town when the last turn ends</span></label>
+<label class="opt"><input type="radio" name="victory" value="seize"><span><strong>Take their source</strong><br>Capture the enemy’s supply source in time</span></label>
 </fieldset>
 <fieldset class="side"><legend>Difficulty</legend>
 <label class="opt"><input type="radio" name="level" value="standard" checked><strong>Standard</strong></label>

@@ -1,17 +1,98 @@
-// Region outlines and centres for the 25-region map, copied from prototype/tiles.js.
+import type { Board, Point } from '../engine/index.ts';
+
+// How boards are drawn: region outlines, town positions and labels.
 // Coordinates are in the board's own units; see the viewBox in index.html.
-type Point = [x: number, y: number];
 export interface MapShapes {
   /** where each region's town or group is drawn */
   pos: Record<number, Point>;
   /** regions with a name on the board */
-  labels: Record<number, [x: number, y: number, anchor: 'start' | 'middle']>;
-  /** marks the region to hold */
-  flag: Point;
+  labels: Record<number, [x: number, y: number, anchor: 'start' | 'middle' | 'end']>;
   /** outline of each region, as an SVG path */
   tile: Record<number, string>;
 }
 
+/** Pulls a region's outline in a little to leave a gap, and rounds its corners. */
+function tilePath(cell: Point[]) {
+  const GAP = 2.2;
+  const ROUND = 7;
+  const near = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const corners = cell.filter((p, i) => near(p, cell[(i + 1) % cell.length]) > 4);
+  const n = corners.length;
+  /** the inward direction of the edge from corner i to the next */
+  const inward = corners.map((a, i): Point => {
+    const b = corners[(i + 1) % n];
+    const d = near(a, b);
+    return [-(b[1] - a[1]) / d, (b[0] - a[0]) / d];
+  });
+  const inner = corners.map(([x, y], i): Point => {
+    const p = inward[(i + n - 1) % n];
+    const q = inward[i];
+    const k = GAP / (1 + p[0] * q[0] + p[1] * q[1]);
+    return [x + (p[0] + q[0]) * k, y + (p[1] + q[1]) * k];
+  });
+  const toward = (a: Point, b: Point) => {
+    const t = Math.min(ROUND / near(a, b), 0.5);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t].map((v) => v.toFixed(1)).join(' ');
+  };
+  return (
+    inner
+      .map((p, i) => {
+        const [before, after] = [inner[(i + n - 1) % n], inner[(i + 1) % n]];
+        return `${i ? 'L' : 'M'}${toward(p, before)}Q${p.map((v) => v.toFixed(1)).join(' ')} ${toward(p, after)}`;
+      })
+      .join('') + 'Z'
+  );
+}
+
+type Label = MapShapes['labels'][number];
+type Spot = 'above' | 'below' | 'right' | 'left';
+
+/** Puts a town's label on the first side that is on the board and clear of other groups. */
+function placeLabel(town: Point, others: Point[], width: number, lines: number, spots: Spot[]): { at: Label; clear: boolean } {
+  const [x, y] = town;
+  const drop = (lines - 1) * 14;
+  const options = spots.map((spot) => {
+    const at: Label =
+      spot === 'above' ? [x, y - 20 - drop, 'middle']
+      : spot === 'below' ? [x, y + 31, 'middle']
+      : spot === 'right' ? [x + 31, y - (lines > 1 ? 7 : -5), 'start']
+      : [x - 31, y - (lines > 1 ? 7 : -5), 'end'];
+    // room for the flag as well
+    const left = at[2] === 'start' ? at[0] : at[2] === 'end' ? at[0] - width - 13 : x - width / 2 - (lines > 1 ? 0 : 13);
+    const right = at[2] === 'start' ? at[0] + width + 13 : at[2] === 'end' ? at[0] : x + width / 2;
+    const top = at[1] - 11;
+    const bottom = at[1] + drop + 3;
+    const onBoard = left > 9 && right < 381 && top > 101 && bottom < 689;
+    // groups reach about 26 to each side of their town, and 13 up and down
+    const hits = others.filter(([a, b]) => a > left - 26 && a < right + 26 && b > top - 13 && b < bottom + 13).length;
+    return { at, cost: hits + (onBoard ? 0 : 10) };
+  });
+  const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return { at: best.at, clear: best.cost === 0 };
+}
+
+/** Drawing details for a generated board. */
+export function shapeBoard({ map, towns, cells }: Board): MapShapes & { /** no label covers a group */ clear: boolean } {
+  const { goal, sources, names } = map;
+  const others = (i: number) => Object.keys(towns).map(Number).filter((r) => r !== i).map((r) => towns[r]);
+  const nameWidth = (i: number) => names[i].length * 7.4;
+  const middle = placeLabel(towns[goal], others(goal), nameWidth(goal), 1, ['above', 'below', 'right', 'left']);
+  const [enemy, home] = [sources.e, sources.p].map((i, k) =>
+    placeLabel(towns[i], others(i), Math.max(84, nameWidth(i)), 2, k ? ['below', 'right', 'left', 'above'] : ['right', 'left', 'below', 'above']),
+  );
+  return {
+    clear: middle.clear && enemy.clear && home.clear,
+    pos: towns,
+    tile: Object.fromEntries(Object.entries(cells).map(([i, cell]) => [i, tilePath(cell)])),
+    labels: {
+      [goal]: middle.at,
+      [sources.e]: enemy.at,
+      [sources.p]: home.at,
+    },
+  };
+}
+
+/** The hand-made 25-region map, copied from prototype/tiles.js. */
 export const VANTRY_SHAPES: MapShapes = {
   pos: {
     1: [195, 135],
@@ -48,7 +129,6 @@ export const VANTRY_SHAPES: MapShapes = {
     1: [226, 128, 'start'],
     22: [200, 671, 'middle'],
   },
-  flag: [245, 291],
   tile: {
     1: 'M186.2 191.8L188 192.5L189.8 192.5L191.6 191.9L246.1 159.8L247.6 158.4L248.5 156.6L259.5 106.1L259.5 104.3L259 102.6L257.8 101.2L256.3 100.3L254.6 100L133 100L131.2 100.3L129.7 101.3L128.5 102.7L128 104.5L128.2 106.3L142.4 161L143.2 162.7L144.5 163.9Z',
     2: 'M123.4 103.7L122.4 101.8L120.6 100.5L118.5 100L31.2 100L26.6 100.4L22 101.7L19.5 103L15.6 105.6L12.3 109L9.7 112.9L8 117.3L7.1 121.9L7 198.3L7.5 200.4L8.8 202.1L10.7 203.1L73.5 220.3L75.2 220.4L76.8 220L78.2 219.1L136.7 165.5L137.8 164.1L138.3 162.3L138.2 160.5Z',

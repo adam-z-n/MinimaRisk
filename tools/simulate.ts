@@ -1,15 +1,22 @@
 // Plays full games to measure balance. Batches run side by side, each with its own seed,
 // so results don't depend on how many run at once.
-// usage: node tools/simulate.ts [classic] [depots] [planner games per level, default 6]
+// usage: node tools/simulate.ts [classic] [small|medium|large] [seize] [depots] [planner games per level, default 6]
+// Random boards change from game to game.
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { CLASSIC, clone, COMBINED_ARMS, createEngine, seeded, total, VANTRY } from '../src/engine/index.ts';
-import type { GameState, Order, OrderResult, Rng, Rules } from '../src/engine/index.ts';
+import { BOARD_SIZES, CLASSIC, clone, COMBINED_ARMS, createEngine, gameRules, generateBoard, seeded, total, VANTRY } from '../src/engine/index.ts';
+import type { BoardSize, Engine, GameMap, GameState, Order, OrderResult, Rng } from '../src/engine/index.ts';
 
 const args = process.argv.slice(2);
-const rules: Rules = { ...(args.includes('classic') ? CLASSIC : COMBINED_ARMS) };
-if (args.includes('depots')) rules.reinforcements = { kind: 'depots' };
-const E = createEngine(VANTRY, rules);
+const variation = args.includes('classic') ? CLASSIC : COMBINED_ARMS;
+const victory = args.includes('seize') ? 'seize' : 'hold';
+const size = args.find((a): a is BoardSize => a in BOARD_SIZES);
+function engineFor(map: GameMap) {
+  const rules = gameRules(variation, victory, map);
+  if (args.includes('depots')) rules.reinforcements = { kind: 'depots' };
+  return createEngine(map, rules);
+}
+let E: Engine = engineFor(VANTRY);
 interface Batch { hard: boolean; label: string; planner: boolean; games: number; noise: number }
 
 function check(s: GameState, ev?: OrderResult) {
@@ -63,12 +70,13 @@ function plan(s: GameState, rng: Rng, rollouts = 5): Order | null {
   return best;
 }
 
-function game({ hard, planner, noise }: Batch, rng: Rng) {
+function game({ hard, planner, noise }: Batch, rng: Rng, index: number) {
+  if (size) E = engineFor(generateBoard(size, index + 1).map);
   const s = E.newGame(hard);
   E.autoFeed(s);
   const stats = { cut: 0, cutKill: 0, fed: 0 };
   let steps = 0;
-  while (!s.over && steps++ < 500) {
+  while (!s.over && steps++ < 900) {
     const a =
       s.orders < 1 ? null : s.side === 'p' && planner ? plan(s, rng) : E.choose(s, s.side === 'p' ? noise : 0.3, rng);
     if (a) {
@@ -89,12 +97,12 @@ function game({ hard, planner, noise }: Batch, rng: Rng) {
 
 function run(b: Batch) {
   const rng = seeded(5);
-  const g = Array.from({ length: b.games }, () => game(b, rng));
+  const g = Array.from({ length: b.games }, (_, i) => game(b, rng, i));
   const count = (f: (x: (typeof g)[0]) => boolean) => g.filter(f).length;
   const avg = (k: 'cut' | 'cutKill' | 'fed') => (g.reduce((n, x) => n + x[k], 0) / g.length).toFixed(1);
   return (
-    `win ${count((x) => x.win)}/${b.games} (Corvane ${count((x) => x.win && x.why === 'source')}), ` +
-    `lost Harrow ${count((x) => !x.win && x.why === 'source')}, cut ${avg('cut')}, ` +
+    `win ${count((x) => x.win)}/${b.games} (by source ${count((x) => x.win && x.why === 'source')}), ` +
+    `lost home ${count((x) => !x.win && x.why === 'source')}, cut ${avg('cut')}, ` +
     `cut groups destroyed ${avg('cutKill')}, reinforced ${avg('fed')}`
   );
 }
@@ -102,7 +110,7 @@ function run(b: Batch) {
 if (!isMainThread) parentPort!.postMessage(run(workerData));
 else {
   const planned = Number(args.find((a) => /^\d+$/.test(a)) ?? 6);
-  console.log(`${rules.id}, reinforcements by ${rules.reinforcements.kind}\n`);
+  console.log(`${variation.id}, ${size ?? 'original'} board, goal: ${victory}, reinforcements by ${E.rules.reinforcements.kind}\n`);
   const batches: Batch[] = [false, true].flatMap((hard) => [
     { hard, label: 'one order ahead:', planner: false, games: 100, noise: 0.3 },
     { hard, label: 'careless:       ', planner: false, games: 100, noise: 4 },

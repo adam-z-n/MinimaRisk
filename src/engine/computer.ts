@@ -7,6 +7,9 @@ const VALUE: Record<UnitType, number> = { inf: 1, arm: 1.3, art: 1.35, eng: 0.95
 /** The computer player: scores the likely result of every legal order and takes the best. */
 export function createComputer(R: RulesEngine) {
   const { goal, sources } = R.map;
+  const holding = R.rules.victory === 'hold';
+  /** Where each side's fighting groups should gather. */
+  const heading = { p: holding ? R.goalDistance : R.sourceDistance.e, e: R.goalDistance };
   const depots = R.rules.reinforcements.kind === 'depots' ? R.map.depots : [];
 
   /** How good the position looks for side k. */
@@ -24,7 +27,7 @@ export function createComputer(R: RulesEngine) {
       v += sign * (worth + 0.5 + mix(g.u) * 0.6) * (on ? 1 : 0.5);
       // fighting groups should be near the goal
       const pull = frail(g.u) || kinds(g.u).every((t) => t === 'eng') ? 0.05 : 0.1 + 0.03 * n;
-      v -= sign * pull * R.goalDistance[r];
+      v -= sign * pull * heading[g.s][r];
       if (g.tr) v += sign * 0.35;
       // the most dangerous attack it faces
       let worst = 0;
@@ -42,9 +45,11 @@ export function createComputer(R: RulesEngine) {
     }
     for (const i of depots) if (sup[s.own[i]].has(i)) v += (s.own[i] === k ? 1 : -1) * 1.5;
     v += (s.pool[k] - s.pool[other(k)]) * 0.7;
-    const g = s.own[goal] === k ? 1 : -1;
-    v += g * (5 + s.turn * 1.1);
-    if (!s.a[goal]) v -= g * 3;
+    if (holding) {
+      const g = s.own[goal] === k ? 1 : -1;
+      v += g * (5 + s.turn * 1.1);
+      if (!s.a[goal]) v -= g * 3;
+    }
     // an empty source next to an enemy is nearly lost
     for (const q of ['p', 'e'] as const)
       if (!s.a[sources[q]])

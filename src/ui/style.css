@@ -46,11 +46,13 @@ dialog ul{margin:0;padding-left:20px}
 .acts button{flex:1 1 auto}
 
 /* text for one variation only */
-:root[data-variation=classic] .ca,:root:not([data-variation=classic]) .cl{display:none}
+:root[data-variation=classic] .ca,:root:not([data-variation=classic]) .cl,
+:root[data-victory=seize] .hold,:root:not([data-victory=seize]) .seize{display:none}
 #pick strong{flex:2 1 0;display:grid;place-items:center;min-height:44px;font-size:16px}
 #pick .step{font-size:22px;border:1.5px solid var(--act);color:var(--act);background:var(--card)}
 fieldset{border:0;margin:0 0 14px;padding:0;display:grid;gap:8px}
 fieldset.side{grid-auto-flow:column;grid-auto-columns:1fr}
+fieldset.two{grid-template-columns:1fr 1fr}
 legend{font-weight:700;font-size:17px;padding:0 0 6px}
 .opt{display:flex;gap:10px;align-items:center;min-height:46px;padding:8px 12px;border:1.5px solid var(--sub);border-radius:10px;background:var(--card);font-size:15px;line-height:1.35;cursor:pointer}
 .side .opt{gap:7px;padding:8px 10px}

@@ -7,6 +7,9 @@ export * from './types.ts';
 export * from './units.ts';
 export { clone } from './rules.ts';
 export { seeded } from './rng.ts';
+export { gameRules } from './balance.ts';
+export { BOARD_SIZES, generateBoard } from './generate.ts';
+export type { Board, BoardSize, Point } from './generate.ts';
 export { VANTRY } from './maps.ts';
 export { CLASSIC, COMBINED_ARMS, VARIATIONS } from './variations.ts';
 

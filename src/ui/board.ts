@@ -96,16 +96,24 @@ export function drawBoard(E: Engine, shapes: MapShapes, words: Words, s: GameSta
     let [x, y, anchor] = labels[i];
     const g = s.a[i];
     // a label beside a town makes room for the group standing there
-    if (anchor === 'start' && g)
-      x = pos[i][0] + (g.seen ? tokenWidth(marks(g), '' + total(g.u)) : 26) / 2 + (s.forts[i] ? 10 : 5);
+    const beside = { start: 1, middle: 0, end: -1 }[anchor];
+    if (beside && g)
+      x = pos[i][0] + beside * ((g.seen ? tokenWidth(marks(g), '' + total(g.u)) : 26) / 2 + (s.forts[i] ? 10 : 5));
+    // the flag marks what the player has to take
+    const flagged = i === (E.rules.victory === 'hold' ? goal : sources.e);
+    let flagX = x - names[i].length * 3.7 - 13;
+    if (flagged && beside) {
+      flagX = beside > 0 ? x + 1 : x - 10;
+      x += beside * 13;
+    }
     const k = isCut(i) ? 'c' : s.own[i];
     const ink = { p: P.lp, e: P.le, c: P.lc }[k];
     const at = `text-anchor="${anchor}" fill="${ink}" stroke="${{ p: P.gp, e: P.ge, c: P.gc }[k]}"`;
     o += `<text x="${x}" y="${y}" ${at}>${names[i]}</text>`;
     if (i === sources.p || i === sources.e)
       o += `<text x="${x}" y="${y + 14}" ${at} font-weight="500" font-size="12.5">Supply source</text>`;
-    if (i === goal)
-      o += `<path d="M${shapes.flag.join(' ')}v-11.5h8l-2 3 2 3h-8" fill="${ink}" stroke="${ink}" stroke-width="1.5"/>`;
+    if (flagged)
+      o += `<path d="M${Math.round(flagX)} ${y + 1}v-11.5h8l-2 3 2 3h-8" fill="${ink}" stroke="${ink}" stroke-width="1.5"/>`;
   }
   o += '</g>';
 

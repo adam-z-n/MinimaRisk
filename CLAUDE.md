@@ -12,7 +12,7 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 ## Decided. Ask before changing
 - Starts as a web app for iPhone, published from `main` by GitHub Pages. App stores may come later.
 - Two variations: one with several unit types, and one closer to classic Risk with a single army type.
-- The player chooses the variation, the board size, and light or dark.
+- The player chooses the variation, the board (original, or random in three sizes), the goal (hold the middle or take the enemy's source), and light or dark.
 - Three orders per turn.
 - Light dice: each side adds 0, 1 or 2.
 - With several unit types, different types can share a region as one combined-arms group.
@@ -32,6 +32,7 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 
 ## Layout
 - `src/engine/` rules and computer player in TypeScript. No drawing code; `npm run check` fails if any gets in.
+  - `generate.ts` makes random boards from a seed. `balance.ts` sets the enemy's extra armies for each board and goal.
   - `createEngine(map, rules)` builds a game from its settings. Maps are in `maps.ts`, variations in `variations.ts`.
 - `src/ui/` board, panel, saved games and offline support. `shapes.ts` holds region outlines.
 - `tests/` rule tests, and parity tests that replay seeded games against the prototype. `tools/simulate.ts` measures balance.
@@ -40,7 +41,8 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 ## Working on both variations
 - A rule that differs between variations is a setting in `Rules`, not a check on the variation's name.
 - Text for one variation only: class `ca` (Combined Arms) or `cl` (Classic) in `index.html`.
-- `npm run simulate` covers Combined Arms. Add `-- classic` for Classic, and `-- depots` to try the depots rule.
+- `npm run simulate` covers Combined Arms. Add any of `classic`, `small`, `medium`, `large`, `seize` and `depots` after `--`.
+- After a rule change, recheck every board and goal, and adjust `balance.ts`.
 
 ## Commands
 `npm install` once, then `npm run dev` to play locally, `npm run check` for types, `npm test`, `npm run simulate`, `npm run build`.

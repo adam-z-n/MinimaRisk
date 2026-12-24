@@ -1,5 +1,5 @@
 import { COMBINED_ARMS, VANTRY, VARIATIONS } from '../engine/index.ts';
-import type { GameState, Rules } from '../engine/index.ts';
+import type { Board, GameState, Rules, Victory } from '../engine/index.ts';
 import type { Mode } from './draw.ts';
 
 // same names as the prototype, so games in progress carry over
@@ -11,15 +11,29 @@ const WELCOMED = GAME + '-seen';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* play on without saving */ } };
 
-/** Saves the game with its variation. Older saves have none, and are Combined Arms. */
-export const saveGame = (s: GameState, rules: Rules) => set(GAME, JSON.stringify({ ...s, variation: rules.id }));
-export function loadGame(): { state: GameState; rules: Rules } | null {
+/** What is being played: enough to rebuild the engine and the drawing. */
+export interface Setup {
+  variation: Rules;
+  victory: Victory;
+  /** null for the hand-made map */
+  board: Board | null;
+}
+
+/** Generated boards are saved whole, so changes to the generator can't alter a game in progress. */
+export const saveGame = (s: GameState, { variation, victory, board }: Setup) =>
+  set(GAME, JSON.stringify({ ...s, variation: variation.id, victory, board }));
+
+type Saved = GameState & { variation?: string; victory?: Victory; board?: Board | null };
+/** Older saves have only the state, or no goal or board. They fall back to the original game. */
+export function loadGame(): { state: GameState; setup: Setup } | null {
   try {
-    const s = JSON.parse(get(GAME) ?? 'null') as (GameState & { variation?: string }) | null;
-    if (!s || s.v !== 2 || !s.a || !s.own?.[VANTRY.goal]) return null;
-    const { variation = COMBINED_ARMS.id, ...state } = s;
+    const s = JSON.parse(get(GAME) ?? 'null') as Saved | null;
+    if (!s || s.v !== 2 || !s.a) return null;
+    const { variation = COMBINED_ARMS.id, victory = 'hold', board = null, ...state } = s;
     const rules = VARIATIONS.find((r) => r.id === variation);
-    return rules ? { state, rules } : null;
+    const map = board ? board.map : VANTRY;
+    if (!rules || !state.own?.[map.goal]) return null;
+    return { state, setup: { variation: rules, victory, board } };
   } catch {
     return null;
   }
