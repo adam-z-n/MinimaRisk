@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lifelines</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lifelines">
+<meta name="theme-color" content="#ECEFF1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-180.png">
+</head>
+<body>
+<div id="app">
+<header>
+<div><h1 id="goal">End turn 9 holding Vantry</h1><p id="status"></p></div>
+<button class="icon" id="mode" aria-label="Switch between light and dark"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 3a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+<button class="icon" id="help" aria-label="How to play">?</button>
+</header>
+<div id="mapbox"><svg id="map" viewBox="0 94 390 604" role="group" aria-label="Battle map"></svg></div>
+<section id="panel" aria-live="polite"><h2 id="ttl"></h2><p id="txt"></p><div id="pick" role="group" aria-label="Units to send"></div><div id="btns"></div></section>
+</div>
+
+<dialog id="rules" aria-labelledby="rt">
+<h2 id="rt">How to play</h2>
+<p>Take Vantry, marked with a flag, and still hold it when turn 9 ends. You also win by taking Corvane, the enemy’s supply source. You lose at once if Harrow, yours, falls.</p>
+<h3>Your turn</h3>
+<ul>
+<li>You get three orders. Each unit can take one per turn.</li>
+<li>Tap a group, choose which units go, then tap a highlighted region.</li>
+<li>Crossing a minefield costs two orders, unless engineers are along to clear it.</li>
+</ul>
+<h3>Combined arms</h3>
+<p>Any mix of units can share a region, up to 10 strength. Mixing infantry, armor and artillery adds 1 for each type beyond the first, in attack and defense.</p>
+<h3>Supply</h3>
+<ul>
+<li>A group is supplied if it’s linked to its source through regions its side holds.</li>
+<li>Cut off, it can only dig in. It defends at half strength, can’t retreat and gets no reinforcements.</li>
+</ul>
+<h3>Reinforcements</h3>
+<ul>
+<li>Every 5 regions you hold in supply bring 1 reinforcement a turn. Leftover regions and unspent reinforcements carry over.</li>
+<li>Spend them on supplied groups, once per group each turn. It doesn’t use an order.</li>
+<li>Infantry, engineers and recon cost 1. Armor and artillery cost 2.</li>
+<li>Groups can only add types they already have. Harrow can add any type.</li>
+</ul>
+<h3>Fighting</h3>
+<ul>
+<li>Each side adds a roll of 0, 1 or 2 to its strength. The higher total wins. Ties go to the defender.</li>
+<li>The loser drops a third of its strength, at least 2. The winner loses 1.</li>
+<li>A beaten defender falls back to a supplied region next to it. With nowhere to go, it’s destroyed. So cut it off first.</li>
+</ul>
+<h3>Units</h3>
+<div id="units"></div>
+<div class="acts"><button class="main" id="play">Play</button><button id="newS">New game</button><button id="newH">New hard game</button></div>
+</dialog>
+
+<script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

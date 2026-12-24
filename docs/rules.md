@@ -1,4 +1,4 @@
-# Rules, as built in the prototype
+# Rules, as built
 
 ## Winning
 - Hold Vantry when turn 9 ends (after the enemy's ninth turn).

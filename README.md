@@ -2,12 +2,16 @@
 
 Play at https://adam-z-n.github.io/MinimaRisk/. On an iPhone, open it in Safari and choose Share, then Add to Home Screen.
 
-To play a local copy, open `prototype/index.html` in a browser.
+It works without a connection after the first visit. Updates download in the background and show the next time you open it.
 
-    npm test            # rule tests, no install needed
+To run it locally (needs Node 24 or newer):
+
+    npm install
+    npm run dev
+
+    npm run check       # types
+    npm test            # rule tests, and a step-by-step match with the prototype
     npm run simulate    # plays full games to measure balance on both levels (a minute or two)
-
-Needs a recent version of Node.
 
 ## First message for Claude Code
 

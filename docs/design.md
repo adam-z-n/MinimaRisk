@@ -25,7 +25,7 @@ Embossed paper: your land is raised, enemy land is pressed in, and every region 
 | Cut supply | #B3202C line, #8E1722 text | #FF938A line, #FFB3AC text |
 | Can act | #1D5FC4 | #8FD3FF |
 
-The full palette is `PAL` in `prototype/index.html`. The main text and line pairs were checked for contrast in both modes.
+The full palette is `PAL` in `src/ui/draw.ts`. The main text and line pairs were checked for contrast in both modes.
 
 ## Rejected
 - Loose, dangling threads for cut routes.

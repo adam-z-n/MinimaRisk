@@ -28,9 +28,14 @@ Read `docs/rules.md` before changing game logic and `docs/design.md` before chan
 - Never show meaning by color alone. Pair it with shape, a dashed line or text.
 - Update `docs/rules.md` in the same change as any rule change.
 - For reinforcements and unit balance, offer the user options with simulated results. Don't settle them alone.
-- Pushing to `main` publishes the live game, so run `npm test` first.
+- Pushing to `main` publishes the live game, so run `npm run check` and `npm test` first.
 
 ## Layout
-- `prototype/` the working game. Open `index.html` in a browser; there is no build step.
-  - `engine.js` rules and computer player. `tiles.js` map shapes. `index.html` drawing and controls.
-- `tests/` rule tests. `tools/simulate.js` plays full games to measure balance.
+- `src/engine/` rules and computer player in TypeScript. No drawing code; `npm run check` fails if any gets in.
+  - `createEngine(map, rules)` builds a game from its settings. Maps are in `maps.ts`, variations in `variations.ts`.
+- `src/ui/` board, panel, saved games and offline support. `shapes.ts` holds region outlines.
+- `tests/` rule tests, and parity tests that replay seeded games against the prototype. `tools/simulate.ts` measures balance.
+- `prototype/` the original game, kept as the reference. Don't edit it. Once a rule is changed on purpose, retire the parity tests.
+
+## Commands
+`npm install` once, then `npm run dev` to play locally, `npm run check` for types, `npm test`, `npm run simulate`, `npm run build`.

@@ -11,9 +11,9 @@ Simulated win rates for a computer player that plans ahead: Standard 19 of 30, H
 3. Is being frozen when cut off a good threat or just frustrating? Fallback idea: let cut-off groups move toward friendly ground, but not attack.
 
 ## Order of work
-1. **Playable on iPhone.** The prototype as a web app on GitHub Pages, installable to the Home Screen.
+1. **Playable on iPhone. Done.** The prototype as a web app on GitHub Pages, installable to the Home Screen.
 2. **Playtest.** Answer the open questions above. Step 3 can run alongside; hold rule changes until it is done.
-3. **Foundation.** Port the engine to TypeScript with its tests passing, and prove it plays the same as the prototype on seeded games. The variation, map and reinforcement rule become settings passed to the engine, not constants inside it. Then move the board over and add offline play.
+3. **Foundation. Done.** Port the engine to TypeScript with its tests passing, and prove it plays the same as the prototype on seeded games. The variation, map and reinforcement rule become settings passed to the engine, not constants inside it. Then move the board over and add offline play.
 4. **Two variations.** Add the single-army version, and a new-game screen for variation, board size, difficulty and view.
 5. **Board sizes.** Needs code that builds region shapes from points.
 6. **Stronger opponent.** Look ahead past one order, respect hidden information, and give rival commanders distinct styles.
@@ -58,7 +58,6 @@ Suggested: keep five through playtesting, then compare 2 and 4.
 Decided: a web app first, played on an iPhone from the Home Screen. TypeScript with the current SVG board. The same code can be wrapped for the app stores later with a tool such as Capacitor.
 
 ## Known limits
-- `tiles.js` holds outlines for this one map. Generated maps need code that builds region shapes from points.
+- `src/ui/shapes.ts` holds outlines for this one map. Generated maps need code that builds region shapes from points.
 - The computer thinks one order ahead and sees hidden groups.
 - Enemy groups that are both hidden and cut off show a plain "?", without the red dashed outline.
-- The game needs a connection to load until offline play is added in step 3.

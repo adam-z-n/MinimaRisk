@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  // No DOM library here, so drawing code in the engine fails the check.
+  "compilerOptions": { "lib": ["ES2023"], "types": [] },
+  "include": ["."]
+}
